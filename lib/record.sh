@@ -15,7 +15,8 @@ start_record() {
   REC_STOP="$ROOT/.rec_stop"; rm -f "$REC_STOP"
   (
     i=0
-    while [ ! -f "$REC_STOP" ]; do
+    # ends with stop_record, with the run's stop file (force stop), or when the run itself is gone (killed)
+    while [ ! -f "$REC_STOP" ] && { [ -z "$STOP_FILE" ] || [ ! -f "$STOP_FILE" ]; } && kill -0 $$ 2>/dev/null; do
       i=$((i+1))
       "${ADB[@]}" shell screenrecord ${MAIN_DISPLAY:+--display-id "$MAIN_DISPLAY"} --size "${w}x${h}" --bit-rate 8000000 \
         --time-limit 180 "/sdcard/tc_record_$i.mp4" >/dev/null 2>&1 || break

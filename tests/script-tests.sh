@@ -125,6 +125,37 @@ sed '0,/    requires: \[lapp\]/s//    requirez: [lapp]/' "$ROOT/auto-test.yaml" 
 "$PY" -I "$ROOT/lib/tc_loader.py" "$TMP/bad.yaml" en >/dev/null 2>"$TMP/err"
 check "loader errors in English" grep -q "key 'requirez' is not valid" "$TMP/err"
 
+# ---- pause (--pause-file) and force stop (--restore) with a fake adb
+got=$( cd "$TMP"; LOG=$TMP/p.log STOP_FILE=$TMP/p.stop PAUSE_FILE=$TMP/p.pause EVENTS=0; . "$ROOT/lib/core.sh"
+  load_strings "$ROOT/lib/strings/en.strings"; : > "$PAUSE_FILE"
+  ( log "one" >/dev/null 2>&1; echo done > "$TMP/p.done" ) &
+  sleep 1; [ -f "$TMP/p.done" ] && echo "did not wait"
+  rm -f "$PAUSE_FILE"; wait; cat "$TMP/p.done"; grep -c "Paused - waiting for Continue\|Continuing" "$LOG" )
+eq "pause waits until the pause file is removed" "$got" "$(printf 'done\n2')"
+got=$( cd "$TMP"; LOG=/dev/null STOP_FILE=$TMP/q.stop PAUSE_FILE=$TMP/q.pause EVENTS=0; . "$ROOT/lib/core.sh"
+  : > "$PAUSE_FILE"; ( sleep 0.5; : > "$STOP_FILE" ) & check_pause 2>/dev/null; echo left )
+eq "the stop file ends a pause" "$got" left
+mkdir -p "$TMP/bin"
+cat > "$TMP/bin/adb" <<'ADB'
+#!/usr/bin/env bash
+echo "$*" >> "$FAKE_ADB_LOG"
+case "$*" in
+  *get-state*) echo device ;;
+  *am\ get-current-user*) echo 10 ;;
+  *ro.product.hmg.eol.ev_type*) echo ev ;;
+esac
+ADB
+chmod +x "$TMP/bin/adb"; echo 2 > "$TMP/r.stop.screen"; : > "$TMP/adb.calls"
+out=$(FAKE_ADB_LOG=$TMP/adb.calls PATH="$TMP/bin:$PATH" bash "$ROOT/auto-test.sh" --restore --lang en -s FAKE --stop-file "$TMP/r.stop" 2>&1); rc=$?
+eq "--restore exits 0" "$rc" 0
+check "--restore says it restored" grep -q "The vehicle state was restored" <<<"$out"
+for want in "pkill -INT screenrecord" "inject-vhal-event 557875794 0 0" "inject-vhal-event 557876021 0 1" \
+            "homescreen_dev_mode --es value enable" "settings put global stay_on_while_plugged_in 2"; do
+  check "--restore: $want" grep -q -- "$want" "$TMP/adb.calls"
+done
+check "--restore removes the saved setting" test ! -f "$TMP/r.stop.screen"
+check "--restore only talks to the given device" bash -c '! grep -v -- "^-s FAKE " "$1" | grep -q .' _ "$TMP/adb.calls"
+
 # ---- waiting and HomeScreen reads (lib/device.sh) with a fake adb
 dev_env() {   # <body>: lib/device.sh with sh_ answering from $TMP/sf_* (screen) and a fixed HomeScreen state
   bash -c '

@@ -31,8 +31,10 @@ A desktop app (egui) that runs `auto-test.sh` on **Linux, macOS and Windows** in
   only raised when launched from the dock / app menu / file manager (the desktop provides an "activation token");
   when launched from a terminal the desktop does not let the app take focus. Menu shortcut: the file
   `autotest-gui.desktop` (`app_id` = `autotest-gui`) in `~/.local/share/applications`.
-- "Stop": the script stops after the current step and hands gear / safety mode / dev mode back to the vehicle (uses
-  `--stop-file`, works on Windows too). Closing the window during a run stops it the same way.
+- "Pause": the test waits after the action in progress (`--pause-file`); the button becomes "Continue" to go on.
+- "Force stop": the run ends right away (the process is killed), then `auto-test.sh --restore` hands gear P /
+  safety mode / dev mode / the stay-awake setting back to the vehicle. Closing the window during a run stops it
+  after the current step and restores the vehicle the same way (`--stop-file`, works on Windows too).
 
 ## First launch: installing whatever the computer is missing
 

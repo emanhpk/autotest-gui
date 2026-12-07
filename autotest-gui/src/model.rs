@@ -145,7 +145,12 @@ impl LineKind {
 pub struct ActiveRun {
     pub cwd: PathBuf,
     pub check_only: bool,
+    /// Force stop pressed: the run was killed and the vehicle state is being given back
     pub stopping: bool,
+    /// waiting at the script's next log line (--pause-file)
+    pub paused: bool,
+    /// how to give the vehicle state back after a force stop: bash, script, its --restore arguments
+    pub restore: (PathBuf, PathBuf, Vec<String>),
     /// index in `Model::tcs` of the test case being run
     pub current: Option<usize>,
 }

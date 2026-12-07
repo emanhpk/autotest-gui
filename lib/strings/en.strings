@@ -4,6 +4,8 @@
 
 # ---- core.sh
 core.stopped = Stopped on request
+core.paused = Paused - waiting for Continue
+core.resumed = Continuing
 
 # ---- checks.sh: check results
 checks.reported_differs = dumpsys reports {pkg} at x={tl}..{tr} but on screen it is at x={fl}..{fr}
@@ -169,6 +171,9 @@ main.stop_fix = Stopped: fix the {tag} items above and run again (see also: {scr
 main.none = <none>
 main.no_layout = cannot read the layout from HomeScreen (provider getSlotConfig / HomeActivity).
 main.aborted = Stopped in the middle (TC_{tc}) -> restoring the vehicle state
+main.restoring = Force stop: restoring the vehicle state (gear P, safety mode, dev mode)
+main.restored = The vehicle state was restored
+main.restore_no_device = cannot reach the device - the vehicle state was not restored
 main.no_tc = no TC_{tc} in {file}
 main.no_map = cannot tell which app is the Map (use --map-pkg)
 main.no_app1 = no App 1 (use --app1)

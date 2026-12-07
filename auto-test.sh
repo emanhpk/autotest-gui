@@ -12,6 +12,7 @@
 #                       [--video fail|all|none] [--apk Guide.apk] [--map3p-apk Map.apk] [--check] [--adb-root]
 #                       [--app1-close C] [--app2 C] [--phone C] [--vehicle-control C] [--camera C]
 #                       [--bt-music C] [--call C] [--manual C] [--gleo C] [--fixed-waits] [--lang vi|en]
+#                       [--stop-file F] [--pause-file F] [--restore] [--events]
 #   App overrides (package or package/activity; empty = found on the device): --map-pkg Map/Navi, --app1 App 1 (media),
 #   --app1-close App 1 of the launch/terminate TCs (appmarket), --app2 App 2 (radio), --landscape-app landscape-only
 #   app, --map3p 3rd party Map, --phone / --vehicle-control (SL_1.0.59), --camera, --bt-music / --call / --manual
@@ -36,6 +37,9 @@
 #   --video fail (default) keeps the video only for FAIL/BLOCKED TCs, all keeps every video, none disables it.
 #   --lang vi|en: language of the log, the step results, report.html details and the errors (default vi). The texts are
 #   in lib/strings/<lang>.strings.
+#   --pause-file F: while file F exists the run waits after the action in progress (the GUI's Pause / Continue).
+#   --restore: only give the vehicle state back (gear P, safety / stay mode ON, dev mode, stay-awake setting) and exit;
+#   the GUI runs it after killing a run (Force stop), with the same --stop-file to find the saved stay-awake setting.
 #   --fixed-waits waits the full fixed time after every action (slower; use it if a fast device run gives FAILs
 #   that a slower one does not: by default the script goes on as soon as the screen has stopped moving).
 #   report.html in the result folder shows every step with its screenshot / video.
@@ -103,7 +107,7 @@ TOAST_RESIZE="This app can only be used at the current screen size."   # CW   # 
 TOAST_RESIZE_SL="This app can only be used in full screen."   # CS/CL: double tap on a landscape-only app
 TOAST_NAVI_CLOSE="This app is required for driving and cannot be closed."                       # swipe down on Navi
 TOAST_MEDIA_CLOSE="This screen provides essential vehicle functions and cannot be closed."      # swipe down on the default Media home
-APK=""; SERIAL=""; VIDEO=fail; CHECK_ONLY=0; ADB_ROOT=0; NO_ADB_ROOT=0; STOP_FILE=""; EVENTS=0; FIXED_WAITS=0
+APK=""; SERIAL=""; VIDEO=fail; CHECK_ONLY=0; ADB_ROOT=0; NO_ADB_ROOT=0; STOP_FILE=""; EVENTS=0; FIXED_WAITS=0; PAUSE_FILE=""; RESTORE=0
 # VHAL properties (hmg.car VehicleConnectPropertyIds)
 P_GEAR=557875794          # GEAR_POSITION: 0 = P, other = not P
 P_SAFETY=557876021        # VEHICLE_SAFETY_MODE: 1 = ON, 0 = OFF (EV: OFF -> confirmation popup)
@@ -158,6 +162,8 @@ while [ $# -gt 0 ]; do
     --events) EVENTS=1; shift ;;
     --fixed-waits) FIXED_WAITS=1; shift ;;
     --lang) shift 2 ;;   # read above
+    --pause-file) PAUSE_FILE="$2"; shift 2 ;;
+    --restore) RESTORE=1; shift ;;
     -h|--help) sed -n '2,/^set -u/p' "$0" | sed '$d'; exit 0 ;;
     *1.0.*) ARGS_TCS+=("$1"); shift ;;
     *) msg main.unknown_arg arg "$1" script "$0"; echo; exit 2 ;;
@@ -173,6 +179,22 @@ PY=python3
 for c in python3 python; do
   "$c" -c 'import sys; sys.exit(sys.version_info < (3, 6))' >/dev/null 2>&1 && { PY=$c; break; }
 done
+
+# --restore (Force stop in the GUI): the run was killed; give the vehicle state back, nothing else
+if [ "$RESTORE" = 1 ]; then
+  ADB=(adb); [ -n "$SERIAL" ] && ADB=(adb -s "$SERIAL")
+  SCREEN_FILE=${STOP_FILE:+$STOP_FILE.screen}; STOP_FILE=""; PAUSE_FILE=""   # never stops itself
+  ROOT=$(mktemp -d 2>/dev/null) || { ROOT="${TMPDIR:-/tmp}/tc_restore_$$"; mkdir -p "$ROOT"; }
+  trap 'rm -rf "$ROOT"' EXIT
+  LOG="$ROOT/result.log"; OUT="$ROOT"
+  log "$(msg main.restoring)"
+  [ "$("${ADB[@]}" get-state 2>/dev/null)" = device ] || { log "$(msg env.tag_err) $(msg main.restore_no_device)"; exit 4; }
+  USER_ID=$(sh_ am get-current-user)
+  EV_TYPE=$(sh_ getprop ro.product.hmg.eol.ev_type | tr a-z A-Z)
+  restore_vehicle
+  log "$(msg main.restored)"
+  exit 0
+fi
 
 # Test cases: lib/tc_loader.py turns the YAML file into one tc_<arg>() function per test case (setup, steps:
 # action/run/checks, cleanup), plus W_TCS / SL_TCS (run order) and tc_meta (drive, requires, needs, start,
@@ -298,11 +320,8 @@ on_abort() {
   ABORTING=1
   trap - INT TERM
   OUT="$ROOT"; log "$(msg main.aborted tc "${TC:-?}")"
-  [ -n "$REC_PID" ] && { sh_ pkill -INT screenrecord >/dev/null 2>&1; kill "$REC_PID" 2>/dev/null; }
-  vhal $P_GEAR 0 0
-  case "$EV_TYPE" in HEV|PHEV) vhal $P_STAY 0 1 ;; *) vhal $P_SAFETY 0 1 ;; esac
-  dev enable; dev fullscreen_available:available
-  restore_screen
+  [ -n "$REC_PID" ] && kill "$REC_PID" 2>/dev/null
+  restore_vehicle
   exit 130
 }
 trap on_abort INT TERM

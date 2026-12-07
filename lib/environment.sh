@@ -174,12 +174,20 @@ grant_runtime_perms() {   # <pkg>
 
 # Keep the screen on and unlocked during the run (a sleeping / locked screen breaks screenshots, taps and uiautomator)
 STAYON_OLD=""
+# The setting of before the run is also written next to the stop file (<stop file>.screen): "--restore" (force stop
+# from the GUI, after this run was killed) reads it from there.
 keep_screen_on() {
   STAYON_OLD=$(sh_ settings get global stay_on_while_plugged_in 2>/dev/null)
   case "$STAYON_OLD" in ''|null) STAYON_OLD=0 ;; esac
+  [ -n "$STOP_FILE" ] && echo "$STAYON_OLD" > "$STOP_FILE.screen" 2>/dev/null
   { sh_ svc power stayon true; sh_ input keyevent KEYCODE_WAKEUP; sh_ wm dismiss-keyguard; } >/dev/null 2>&1
 }
-restore_screen() { [ -n "$STAYON_OLD" ] && sh_ settings put global stay_on_while_plugged_in "$STAYON_OLD" >/dev/null 2>&1; STAYON_OLD=""; }
+restore_screen() {
+  [ -z "$STAYON_OLD" ] && [ -n "${SCREEN_FILE:-}" ] && [ -f "$SCREEN_FILE" ] && STAYON_OLD=$(tr -dc '0-9' < "$SCREEN_FILE")
+  [ -n "$STAYON_OLD" ] && sh_ settings put global stay_on_while_plugged_in "$STAYON_OLD" >/dev/null 2>&1; STAYON_OLD=""
+  [ -n "$STOP_FILE" ] && rm -f "$STOP_FILE.screen"; [ -n "${SCREEN_FILE:-}" ] && rm -f "$SCREEN_FILE"
+  return 0
+}
 
 # 3-finger gestures are written to the touchscreen: on userdebug/eng builds restart adbd as root by itself when needed
 auto_root_for_touch() {

@@ -17,6 +17,16 @@ precondition() {
   log "  Pre-condition: gear P, $pc, dev mode $devmode$fa"
 }
 
+# Give the vehicle back as it was before the run: no screen recording, gear P, safety mode ON (EV) / stay mode ON
+# (HEV/PHEV), dev mode on with fullscreen_available, the "stay awake" setting of before the run.
+restore_vehicle() {
+  sh_ pkill -INT screenrecord >/dev/null 2>&1
+  vhal $P_GEAR 0 0
+  case "$EV_TYPE" in HEV|PHEV) vhal $P_STAY 0 1 ;; *) vhal $P_SAFETY 0 1 ;; esac
+  dev enable; dev fullscreen_available:available
+  restore_screen
+}
+
 leave_fullscreen() {
   local fs; fs=$(fullscreen_status)
   if [ -n "$fs" ] && [ "$fs" != NONE ]; then tap_node 'id/immersive_mode_off$' reset_show >/dev/null; hs_drop; settle 2; fi

@@ -128,21 +128,25 @@ pub fn update(m: &mut Model, msg: Msg) -> Vec<Effect> {
 
         // ------------------------------------------------------------ running the script
         Msg::Start { check_only } => fx.extend(start(m, check_only)),
-        Msg::Stop => {
+        Msg::TogglePause => {
             if let Some(run) = &mut m.run.active {
                 if !run.stopping {
-                    run.stopping = true;
-                    fx.push(Effect::StopScript);
-                    m.run.push_line(
-                        tr("update.gui_stopping_script_restores_vehicle").into(),
-                    );
+                    run.paused = !run.paused;
+                    fx.push(Effect::PauseScript(run.paused));
+                    let line = if run.paused { tr("update.gui_paused") } else { tr("update.gui_resumed") };
+                    m.run.push_line(line.into());
                 }
             }
         }
         Msg::ForceStop => {
-            if m.running() {
-                fx.push(Effect::KillScript);
-                m.run.push_line(tr("update.gui_process_killed_vehicle_state").into());
+            if let Some(run) = &mut m.run.active {
+                if !run.stopping {
+                    run.stopping = true;
+                    run.paused = false;
+                    let (bash, script, args) = run.restore.clone();
+                    fx.push(Effect::ForceStop { bash, script, args, cwd: run.cwd.clone() });
+                    m.run.push_line(tr("update.gui_force_stop").into());
+                }
             }
         }
         Msg::ScriptLine(line) => match events::parse(&line) {
@@ -295,9 +299,28 @@ pub fn script_args(m: &Model, check_only: bool, tc_file: &Path, stop_file: &Path
     }
     args.extend(["--tc-file".into(), runner::bash_path(tc_file)]);
     args.extend(["--stop-file".into(), runner::bash_path(stop_file)]);
+    args.extend(["--pause-file".into(), runner::bash_path(&pause_file(stop_file))]);
     // the log and the step results in the app's language
     args.extend(["--lang".into(), crate::i18n::current().code().into()]);
     args.push("--events".into());
+    args
+}
+
+/// The script's --pause-file: next to its --stop-file.
+pub fn pause_file(stop_file: &Path) -> PathBuf {
+    let mut name = stop_file.as_os_str().to_owned();
+    name.push("-pause");
+    PathBuf::from(name)
+}
+
+/// Arguments of `auto-test.sh --restore` (Force stop): the same device, language and stop file (its saved settings).
+pub fn restore_args(m: &Model, stop_file: &Path) -> Vec<String> {
+    let mut args: Vec<String> = vec!["--restore".into()];
+    if !m.devices.serial.is_empty() {
+        args.extend(["-s".into(), m.devices.serial.clone()]);
+    }
+    args.extend(["--lang".into(), crate::i18n::current().code().into()]);
+    args.extend(["--stop-file".into(), runner::bash_path(stop_file)]);
     args
 }
 
@@ -325,7 +348,8 @@ fn start(m: &mut Model, check_only: bool) -> Vec<Effect> {
         script.display(),
         args.iter().map(|a| if a.contains(' ') { format!("'{a}'") } else { a.clone() }).collect::<Vec<_>>().join(" ")
     ));
-    m.run.active = Some(ActiveRun { cwd: cwd.clone(), check_only, stopping: false, current: None });
+    let restore = (bash.clone(), script.clone(), restore_args(m, &stop_file));
+    m.run.active = Some(ActiveRun { cwd: cwd.clone(), check_only, stopping: false, paused: false, restore, current: None });
     vec![Effect::RunScript { bash, script, args, cwd, stop_file }]
 }
 
@@ -390,6 +414,9 @@ fn finish(m: &mut Model, code: Option<i32>) {
     }
     reset_pending(m);
     let (text, tone) = match (run.check_only, code) {
+        // Force stop: the code is the one of auto-test.sh --restore
+        _ if run.stopping && code == Some(0) => (tr("update.force_stopped_restored").to_owned(), Status::Stopped),
+        _ if run.stopping => (tr("update.force_stopped_not_restored").to_owned(), Status::Blocked),
         (_, Some(130)) => (tr("update.stopped_request_vehicle_state_was").to_owned(), Status::Stopped),
         (_, None) => (tr("update.process_was_killed").to_owned(), Status::Blocked),
         (true, Some(0)) => (tr("update.environment_ok_ready_run_tests").to_owned(), Status::Pass),
@@ -513,16 +540,47 @@ mod tests {
     }
 
     #[test]
-    fn stopping_marks_the_running_tc_stopped() {
+    fn pause_toggles_and_continues() {
         let mut m = model();
+        update(&mut m, Msg::ToggleTc(0));
+        let fx = update(&mut m, Msg::Start { check_only: false });
+        let Some(Effect::RunScript { args, stop_file, .. }) = fx.first() else { panic!("{fx:?}") };
+        let pause = runner::bash_path(&pause_file(stop_file));
+        assert!(args.windows(2).any(|w| w[0] == "--pause-file" && w[1] == pause));
+        assert_eq!(update(&mut m, Msg::TogglePause), vec![Effect::PauseScript(true)]);
+        assert!(m.run.active.as_ref().unwrap().paused);
+        assert_eq!(update(&mut m, Msg::TogglePause), vec![Effect::PauseScript(false)]);
+        assert!(!m.run.active.as_ref().unwrap().paused);
+    }
+
+    #[test]
+    fn force_stop_kills_then_restores() {
+        let mut m = model();
+        update(&mut m, Msg::DevicesListed(Ok(vec![device("A", "device")])));
         update(&mut m, Msg::ToggleTc(0));
         update(&mut m, Msg::Start { check_only: false });
         ev(&mut m, r#"{"ev":"tc_start","tc":"W_1.0.1"}"#);
-        assert_eq!(update(&mut m, Msg::Stop), vec![Effect::StopScript]);
-        assert_eq!(update(&mut m, Msg::Stop), vec![], "asked once");
-        update(&mut m, Msg::ScriptFinished(Some(130)));
+        update(&mut m, Msg::TogglePause);
+        let fx = update(&mut m, Msg::ForceStop);
+        let [Effect::ForceStop { args, .. }] = &fx[..] else { panic!("{fx:?}") };
+        assert_eq!(&args[..3], ["--restore", "-s", "A"]);
+        assert!(args.iter().any(|a| a == "--stop-file"));
+        assert_eq!(update(&mut m, Msg::ForceStop), vec![], "asked once");
+        assert_eq!(update(&mut m, Msg::TogglePause), vec![], "no pause while stopping");
+        update(&mut m, Msg::ScriptFinished(Some(0)));
         assert_eq!(m.tcs[0].status, Status::Stopped);
-        assert_eq!(m.run.result.as_ref().map(|r| r.1), Some(Status::Stopped));
+        let (text, tone) = m.run.result.clone().unwrap();
+        assert!(text.starts_with(tr("update.force_stopped_restored")), "{text}");
+        assert_eq!(tone, Status::Stopped);
+    }
+
+    #[test]
+    fn force_stop_that_could_not_restore() {
+        let mut m = model();
+        update(&mut m, Msg::Start { check_only: false });
+        update(&mut m, Msg::ForceStop);
+        update(&mut m, Msg::ScriptFinished(Some(4)));
+        assert_eq!(m.run.result.as_ref().map(|r| r.1), Some(Status::Blocked));
     }
 
     #[test]

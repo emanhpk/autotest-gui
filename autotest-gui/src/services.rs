@@ -14,6 +14,7 @@ use crate::assets;
 use crate::i18n::{self, trf};
 use crate::msg::{Effect, Msg};
 use crate::runner;
+use crate::update;
 use crate::setup;
 
 /// Where the test case file picked in "Advanced" is remembered.
@@ -34,6 +35,7 @@ pub fn home_dir() -> PathBuf {
 struct Job {
     child: Child,
     stop_file: PathBuf,
+    pause_file: PathBuf,
     lines: Option<Receiver<runner::Msg>>,
     exit: Option<Option<i32>>,
 }
@@ -82,20 +84,39 @@ impl Services {
                 if let Err(e) = fs::create_dir_all(&cwd) {
                     return vec![Msg::ScriptFailed(trf!("services.error_could_not_create_result", cwd = cwd.display(), e = e))];
                 }
-                let _ = fs::remove_file(&stop_file);
+                let pause_file = update::pause_file(&stop_file);
+                remove(&stop_file);
+                remove(&pause_file);
                 match runner::spawn(&bash, &script, &args, &cwd, &self.ctx) {
-                    Ok((child, lines)) => self.job = Some(Job { child, stop_file, lines: Some(lines), exit: None }),
+                    Ok((child, lines)) => self.job = Some(Job { child, stop_file, pause_file, lines: Some(lines), exit: None }),
                     Err(e) => return vec![Msg::ScriptFailed(trf!("services.error_could_not_run_bash", bash = bash.display(), e = e))],
                 }
             }
-            Effect::StopScript => {
+            Effect::PauseScript(on) => {
                 if let Some(job) = &self.job {
-                    let _ = fs::write(&job.stop_file, b"stop");
+                    if on {
+                        let _ = fs::write(&job.pause_file, b"pause");
+                    } else {
+                        remove(&job.pause_file);
+                    }
                 }
             }
-            Effect::KillScript => {
-                if let Some(job) = &mut self.job {
+            Effect::ForceStop { bash, script, args, cwd } => {
+                if let Some(mut job) = self.job.take() {
+                    // the stop file stays until the restore has ended: the killed run's screen recording loop ends on it
+                    let _ = fs::write(&job.stop_file, b"stop");
+                    remove(&job.pause_file);
                     let _ = job.child.kill();
+                    let _ = job.child.wait();
+                    match runner::spawn(&bash, &script, &args, &cwd, &self.ctx) {
+                        Ok((child, lines)) => self.job = Some(Job { child, lines: Some(lines), exit: None, ..job }),
+                        Err(e) => {
+                            remove(&job.stop_file);
+                            return vec![
+                                Msg::ScriptFailed(trf!("services.error_could_not_run_bash", bash = bash.display(), e = e)),
+                            ];
+                        }
+                    }
                 }
             }
             Effect::DetectSetup => self.background(|| Msg::SetupDetected(setup::detect())),
@@ -149,7 +170,8 @@ impl Services {
             }
         }
         if let (Some(code), None) = (job.exit, &job.lines) {
-            let _ = fs::remove_file(&job.stop_file);
+            remove(&job.stop_file);
+            remove(&job.pause_file);
             self.job = None;
             out.push(Msg::ScriptFinished(code));
         }
@@ -168,6 +190,7 @@ impl Services {
             }
             let _ = job.child.kill();
             remove(&job.stop_file);
+            remove(&job.pause_file);
         }
     }
 }

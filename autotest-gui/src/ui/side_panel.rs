@@ -260,11 +260,15 @@ fn run(m: &Model, ui: &mut egui::Ui, out: &mut Vec<Msg>) {
         }
     });
     if let Some(active) = &m.run.active {
-        let stopping = active.stopping;
+        let (stopping, paused) = (active.stopping, active.paused);
         ui.horizontal(|ui| {
-            ui.spinner();
+            if !paused {
+                ui.spinner();
+            }
             ui.label(if stopping {
                 tr("side_panel.stopping")
+            } else if paused {
+                tr("side_panel.paused")
             } else if active.check_only {
                 tr("side_panel.checking")
             } else {
@@ -272,15 +276,14 @@ fn run(m: &Model, ui: &mut egui::Ui, out: &mut Vec<Msg>) {
             });
         });
         ui.horizontal(|ui| {
-            if ui
-                .add_enabled(!stopping, egui::Button::new(tr("side_panel.stop")))
-                .on_hover_text(tr("side_panel.stop_after_current_step_restore"))
-                .clicked()
-            {
-                out.push(Msg::Stop);
+            let pause = if paused { tr("side_panel.resume") } else { tr("side_panel.pause") };
+            if ui.add_enabled(!stopping, egui::Button::new(pause)).on_hover_text(tr("side_panel.pause_hint")).clicked() {
+                out.push(Msg::TogglePause);
             }
-            if stopping
-                && ui.button(tr("side_panel.force_stop")).on_hover_text(tr("side_panel.kill_process_now_vehicle_state")).clicked()
+            if ui
+                .add_enabled(!stopping, egui::Button::new(tr("side_panel.force_stop")))
+                .on_hover_text(tr("side_panel.force_stop_hint"))
+                .clicked()
             {
                 out.push(Msg::ForceStop);
             }

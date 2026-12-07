@@ -18,11 +18,14 @@ services.error_could_not_create_result = [ERROR] Could not create the result fol
 services.error_could_not_run_bash = [ERROR] Could not run bash ({bash}): {e}
 
 # ---- update
-update.gui_stopping_script_restores_vehicle = [GUI] Stopping: the script restores the vehicle state after the current step...
-update.gui_process_killed_vehicle_state = [GUI] Process killed (the vehicle state may not have been restored)
 update.result_pass_fail_blocked_n = Result: {status}   PASS={pass} FAIL={fail} BLOCKED={blocked} N/A={na}
 update.environment_check_errors_warnings = Environment check: {errors} errors, {warnings} warnings
 update.stopped_request_vehicle_state_was = Stopped on request - the vehicle state was restored
+update.gui_paused = [GUI] Paused: the test waits after the action in progress
+update.gui_resumed = [GUI] Continuing
+update.gui_force_stop = [GUI] Force stop: the process was ended, restoring the vehicle state...
+update.force_stopped_restored = Force stopped - the vehicle state was restored
+update.force_stopped_not_restored = Force stopped - the vehicle state could not be restored (see the log)
 update.process_was_killed = The process was killed
 update.environment_ok_ready_run_tests = Environment OK: ready to run tests
 update.environment_not_ready_fix_l = Environment not ready: fix the [LỖI] (error) lines in the log
@@ -150,13 +153,15 @@ side_panel.bash_script_missing = bash or the script is missing
 side_panel.pick_device_device_state = Pick a device in the 'device' state
 side_panel.select_at_least_one_test = Select at least one test case
 side_panel.run_selected_test_cases = Run the selected test cases
-side_panel.stopping = Stopping...
+side_panel.stopping = Stopping, restoring the vehicle state...
+side_panel.paused = Paused
+side_panel.pause = ⏸ Pause
+side_panel.resume = ▶ Continue
+side_panel.pause_hint = Pause the test case after the action in progress; press Continue to go on
+side_panel.force_stop_hint = Stop the test right now and give the vehicle state back (gear P, safety mode, dev mode)
 side_panel.checking = Checking...
 side_panel.running = Running...
-side_panel.stop = ■ Stop
-side_panel.stop_after_current_step_restore = Stop after the current step, restore gear/safety mode/dev mode
 side_panel.force_stop = Force stop
-side_panel.kill_process_now_vehicle_state = Kill the process now (the vehicle state is not restored)
 side_panel.open_report_html = Open report.html
 side_panel.open_result_folder = Open result folder
 

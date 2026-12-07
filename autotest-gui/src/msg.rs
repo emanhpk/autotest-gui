@@ -37,7 +37,9 @@ pub enum Msg {
     ToggleTc(usize),
     PickTcs { family: &'static str, pick: Pick },
     Start { check_only: bool },
-    Stop,
+    /// pause the run after the action in progress / continue it
+    TogglePause,
+    /// end the run now and give the vehicle state back (auto-test.sh --restore)
     ForceStop,
     SetAutoScroll(bool),
     SetOnlyProblems(bool),
@@ -76,9 +78,10 @@ pub enum Effect {
     SaveTcFile(String),
     SaveLanguage(Lang),
     RunScript { bash: PathBuf, script: PathBuf, args: Vec<String>, cwd: PathBuf, stop_file: PathBuf },
-    /// ask the script to stop after the current step (--stop-file)
-    StopScript,
-    KillScript,
+    /// create (true) / remove (false) the script's --pause-file
+    PauseScript(bool),
+    /// kill the running script, then run `bash script args` (its --restore) as the rest of the run
+    ForceStop { bash: PathBuf, script: PathBuf, args: Vec<String>, cwd: PathBuf },
     DetectSetup,
     Install(Vec<setup::Tool>),
     CopyText(String),

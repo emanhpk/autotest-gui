@@ -18,11 +18,14 @@ services.error_could_not_create_result = [LỖI] Không tạo được thư mụ
 services.error_could_not_run_bash = [LỖI] Không chạy được bash ({bash}): {e}
 
 # ---- update
-update.gui_stopping_script_restores_vehicle = [GUI] Đang dừng: script trả lại trạng thái xe sau bước hiện tại...
-update.gui_process_killed_vehicle_state = [GUI] Đã buộc dừng tiến trình (trạng thái xe có thể chưa được trả lại)
 update.result_pass_fail_blocked_n = Kết quả: {status}   PASS={pass} FAIL={fail} BLOCKED={blocked} N/A={na}
 update.environment_check_errors_warnings = Kiểm tra môi trường: {errors} lỗi, {warnings} cảnh báo
 update.stopped_request_vehicle_state_was = Đã dừng theo yêu cầu - trạng thái xe đã được trả lại
+update.gui_paused = [GUI] Tạm dừng: test dừng lại sau thao tác đang chạy
+update.gui_resumed = [GUI] Tiếp tục chạy
+update.gui_force_stop = [GUI] Buộc dừng: đã kết thúc tiến trình, đang trả lại trạng thái xe ban đầu...
+update.force_stopped_restored = Đã buộc dừng - trạng thái xe đã được trả lại
+update.force_stopped_not_restored = Đã buộc dừng - không trả lại được trạng thái xe (xem log)
 update.process_was_killed = Tiến trình bị buộc dừng
 update.environment_ok_ready_run_tests = Môi trường đạt: có thể chạy test
 update.environment_not_ready_fix_l = Môi trường chưa đạt: sửa các dòng [LỖI] trong log
@@ -150,13 +153,15 @@ side_panel.bash_script_missing = Thiếu bash hoặc script
 side_panel.pick_device_device_state = Chọn một thiết bị đang ở trạng thái 'device'
 side_panel.select_at_least_one_test = Chọn ít nhất một test case
 side_panel.run_selected_test_cases = Chạy các test case đã chọn
-side_panel.stopping = Đang dừng...
+side_panel.stopping = Đang dừng, trả lại trạng thái xe...
+side_panel.paused = Đã tạm dừng
+side_panel.pause = ⏸ Tạm dừng
+side_panel.resume = ▶ Tiếp tục
+side_panel.pause_hint = Tạm dừng test case sau thao tác đang chạy; bấm Tiếp tục để chạy tiếp
+side_panel.force_stop_hint = Dừng test ngay lập tức và trả lại trạng thái xe ban đầu (gear P, safety mode, dev mode)
 side_panel.checking = Đang kiểm tra...
 side_panel.running = Đang chạy...
-side_panel.stop = ■ Dừng
-side_panel.stop_after_current_step_restore = Dừng sau bước hiện tại, trả lại gear/safety mode/dev mode
 side_panel.force_stop = Buộc dừng
-side_panel.kill_process_now_vehicle_state = Kết thúc ngay tiến trình (không trả lại trạng thái xe)
 side_panel.open_report_html = Mở report.html
 side_panel.open_result_folder = Mở thư mục kết quả
 

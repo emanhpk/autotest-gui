@@ -4,6 +4,8 @@
 
 # ---- core.sh
 core.stopped = Đã dừng theo yêu cầu
+core.paused = Tạm dừng - chờ bấm Tiếp tục
+core.resumed = Tiếp tục chạy
 
 # ---- checks.sh: check results
 checks.reported_differs = dumpsys báo {pkg} ở x={tl}..{tr} nhưng trên màn hình ở x={fl}..{fr}
@@ -169,6 +171,9 @@ main.stop_fix = Dừng: sửa các mục {tag} ở trên rồi chạy lại (xem
 main.none = <không có>
 main.no_layout = không đọc được bố cục từ HomeScreen (provider getSlotConfig / HomeActivity).
 main.aborted = Bị dừng giữa chừng (TC_{tc}) -> trả lại trạng thái xe
+main.restoring = Buộc dừng: trả lại trạng thái xe (gear P, safety mode, dev mode)
+main.restored = Đã trả lại trạng thái xe
+main.restore_no_device = không kết nối được thiết bị - chưa trả lại được trạng thái xe
 main.no_tc = không có TC_{tc} trong {file}
 main.no_map = không xác định được app Map (dùng --map-pkg)
 main.no_app1 = không có App 1 (dùng --app1)

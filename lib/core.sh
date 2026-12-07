@@ -25,7 +25,18 @@ msg() {
   printf '%s' "$s"
 }
 
-log()  { echo "[$(date +%H:%M:%S)] $*" | tee -a "$LOG"; check_stop; }
+log()  { echo "[$(date +%H:%M:%S)] $*" | tee -a "$LOG"; check_pause; check_stop; }
+# --pause-file: while that file exists the run waits at its next log line (= after the action in progress), until the
+# file is removed or the stop file appears. The notes go to stderr: a log line may run inside a $(...) capture.
+check_pause() {
+  [ -n "${PAUSE_FILE:-}" ] && [ -f "$PAUSE_FILE" ] || return 0
+  echo "[$(date +%H:%M:%S)] $(msg core.paused)" | tee -a "$LOG" >&2
+  while [ -f "$PAUSE_FILE" ]; do
+    [ -n "$STOP_FILE" ] && [ -f "$STOP_FILE" ] && return 0
+    sleep 0.3
+  done
+  echo "[$(date +%H:%M:%S)] $(msg core.resumed)" | tee -a "$LOG" >&2
+}
 # --stop-file: checked on every log line. In a $(...) subshell on_abort only ends the subshell, but the stop file stays,
 # so the very next log line of the main shell stops the run too.
 check_stop() {
