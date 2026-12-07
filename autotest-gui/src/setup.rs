@@ -49,7 +49,15 @@ impl Tool {
     pub fn required(self) -> bool {
         true
     }
+    /// Not checked / installed by the app for now (installing them takes long). auto-test.sh runs without them:
+    /// no Pillow = FAIL screenshots without boxes / error text, no ffmpeg = videos over 180 s kept in parts.
+    pub fn skipped_for_now(self) -> bool {
+        SKIP_PILLOW_FFMPEG && matches!(self, Tool::Pillow | Tool::Ffmpeg)
+    }
 }
+
+/// Temporarily leave Pillow and ffmpeg out of "Thành phần máy tính" (set to false to check / install them again).
+const SKIP_PILLOW_FFMPEG: bool = true;
 
 #[derive(Clone, Debug)]
 pub struct Req {
@@ -331,6 +339,7 @@ pub fn detect() -> Vec<Req> {
             manual: format!("sudo sh -c 'echo {UDEV_RULE:?} > {UDEV_RULE_FILE} && udevadm control --reload-rules && udevadm trigger'"),
         });
     }
+    reqs.retain(|r| !r.tool.skipped_for_now());
     reqs
 }
 
@@ -662,4 +671,18 @@ pub fn install(tools: Vec<Tool>, tx: Sender<SetupMsg>) {
     }
     let after = detect();
     let _ = tx.send(SetupMsg::Installed(after));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pillow_and_ffmpeg_skipped_for_now() {
+        let tools: Vec<Tool> = detect().iter().map(|r| r.tool).collect();
+        assert!(tools.contains(&Tool::Python) && tools.contains(&Tool::Adb));
+        if SKIP_PILLOW_FFMPEG {
+            assert!(!tools.contains(&Tool::Pillow) && !tools.contains(&Tool::Ffmpeg));
+        }
+    }
 }
