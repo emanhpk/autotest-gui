@@ -162,7 +162,7 @@ mod tests {
             Some(Event::Image { tc: "W_1.0.5".into(), step: "Step2".into(), path: "/r/FAIL_TC_W_1.0.5_Step2.png".into() })
         );
         assert_eq!(parse(r#"@event {"ev":"tc_end","tc":"W_1.0.5","status":"N/A"}"#), Some(Event::TcEnd { tc: "W_1.0.5".into(), status: Verdict::NotApplicable }));
-        assert_eq!(parse(r#"@event {"ev":"result_dir","path":"./TC_fullscreen_1"}"#), Some(Event::ResultDir { path: "./TC_fullscreen_1".into() }));
+        assert_eq!(parse(r#"@event {"ev":"result_dir","path":"./BAT_TEST_1"}"#), Some(Event::ResultDir { path: "./BAT_TEST_1".into() }));
         assert_eq!(parse(r#"@event {"ev":"env_summary","errors":"0","warnings":"2"}"#), Some(Event::EnvSummary { errors: 0, warnings: 2 }));
         assert_eq!(
             parse(r#"@event {"ev":"result","status":"PASS","pass":"3","fail":"0","blocked":"0","na":"1","report":"r/report.html"}"#),
@@ -173,7 +173,7 @@ mod tests {
     #[test]
     fn ignores_log_lines_and_bad_events() {
         assert_eq!(parse("[18:40:00] TC_W_1.0.5: BLOCKED"), None);
-        assert_eq!(parse("[18:40:00] Thư mục kết quả: ./TC_fullscreen_1"), None);
+        assert_eq!(parse("[18:40:00] Thư mục kết quả: ./BAT_TEST_1"), None);
         assert_eq!(parse(r#"@event {"ev":"later_event","x":"1"}"#), None);
         assert_eq!(parse(r#"@event {"ev":"tc_start","tc":"W_1.0.1""#), None);
         assert_eq!(parse(r#"@event {"ev":"tc_start"} trailing"#), None);

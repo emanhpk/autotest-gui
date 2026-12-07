@@ -7,7 +7,7 @@ make_result_dir() {
   # current folder, else the script's folder, else home: whichever is writable
   for base in . "$SCRIPT_DIR" "${HOME:-}"; do [ -n "$base" ] && [ -d "$base" ] && [ -w "$base" ] && break; base=""; done
   [ -z "$base" ] && { log "$(msg env.tag_err) $(msg results.no_writable_dir dir "$SCRIPT_DIR")"; exit 4; }
-  dest="$base/TC_fullscreen_$(date +%Y%m%d_%H%M%S)"
+  dest="$base/BAT_TEST_$(date +%Y%m%d_%H%M%S)"
   mkdir -p "$dest" || { log "$(msg env.tag_err) $(msg results.cannot_create dir "$dest")"; exit 4; }
   mv "$TMP_ROOT"/* "$TMP_ROOT"/.[!.]* "$dest"/ 2>/dev/null
   rm -rf "$TMP_ROOT"; TMP_ROOT=""

@@ -213,7 +213,7 @@ eval "$TC_SRC"
 
 ADB=(adb); [ -n "$SERIAL" ] && ADB=(adb -s "$SERIAL")
 # Until the environment check has passed everything goes to a temporary folder (removed on exit): a run that stops at
-# the check leaves nothing behind. make_result_dir creates TC_fullscreen_<date> only when the test cases really start.
+# the check leaves nothing behind. make_result_dir creates BAT_TEST_<date> only when the test cases really start.
 TMP_ROOT=$(mktemp -d 2>/dev/null) || { TMP_ROOT="${TMPDIR:-/tmp}/tc_autotest_$$"; mkdir -p "$TMP_ROOT"; }
 [ -d "$TMP_ROOT" ] && [ -w "$TMP_ROOT" ] || { echo "$(msg env.tag_err) $(msg main.no_tmp dir "$TMP_ROOT")"; exit 4; }
 trap '[ -n "${TMP_ROOT:-}" ] && rm -rf "$TMP_ROOT"' EXIT

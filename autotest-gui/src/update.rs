@@ -513,7 +513,7 @@ mod tests {
         assert_eq!(m.tcs[0].status, Status::Pending);
 
         update(&mut m, Msg::ScriptLine("[10:00:00] some log".into()));
-        ev(&mut m, r#"{"ev":"result_dir","path":"TC_fullscreen_1"}"#);
+        ev(&mut m, r#"{"ev":"result_dir","path":"BAT_TEST_1"}"#);
         ev(&mut m, r#"{"ev":"tc_start","tc":"W_1.0.1"}"#);
         assert_eq!(m.tcs[0].status, Status::Running);
         ev(&mut m, r#"{"ev":"step","tc":"W_1.0.1","step":"Step1","status":"PASS","msg":""}"#);
@@ -527,7 +527,7 @@ mod tests {
 
         assert!(!m.running());
         assert_eq!((m.tcs[0].status, m.tcs[1].status), (Status::Pass, Status::Fail));
-        assert_eq!(m.run.result_dir, Some(PathBuf::from("/out/TC_fullscreen_1")));
+        assert_eq!(m.run.result_dir, Some(PathBuf::from("/out/BAT_TEST_1")));
         let (text, tone) = m.run.result.clone().unwrap();
         assert!(text.contains("FAIL=1"), "{text}");
         assert_eq!(tone, Status::Fail);
