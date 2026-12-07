@@ -1,0 +1,19 @@
+HomeScreen AutoTest for macOS (Apple Silicon M1/M2/M3/M4 and Intel, macOS 11 or later)
+
+1. Drag "HomeScreen AutoTest" into the Applications folder (the icon next to it).
+
+2. First launch: the app is not signed with an Apple Developer certificate, so macOS blocks it
+   ("cannot be opened because the developer cannot be verified" or "the app is damaged"). Do ONE of the following:
+   a) Open Applications, right-click "HomeScreen AutoTest" > Open > Open.
+      macOS 15 or later: try to open it once, then go to System Settings > Privacy & Security, scroll down,
+      click "Open Anyway" next to the HomeScreen AutoTest line and enter your password.
+   b) Or open Terminal and run:
+        xattr -dr com.apple.quarantine "/Applications/HomeScreen AutoTest.app"
+      then open the app as usual.
+   Later launches work normally.
+
+3. The "Computer components" button in the app checks for and installs whatever is missing to run the tests
+   (adb, Python 3, ...). Connect the device over USB, enable USB debugging, select the device, then click
+   "Check environment".
+
+Test results are saved to ~/AutoTest-results (can be changed in the app).

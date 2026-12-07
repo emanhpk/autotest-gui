@@ -34,7 +34,7 @@ codesign --verify --verbose "$APP"
 STAGE=$(mktemp -d)
 cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
-cp "$HERE/HUONG-DAN-CAI-DAT.txt" "$STAGE/"
+cp "$HERE/INSTALL-macOS.txt" "$STAGE/"
 DMG="$OUT/HomeScreen-AutoTest-macOS-$VERSION.dmg"
 rm -f "$DMG"
 hdiutil create -volname "$NAME" -srcfolder "$STAGE" -ov -format UDZO "$DMG"

@@ -1,84 +1,91 @@
 # HomeScreen AutoTest (GUI)
 
-Ứng dụng giao diện (egui) để chạy `auto-test.sh` trên **Linux, macOS, Windows** thay cho dòng lệnh.
+A desktop app (egui) that runs `auto-test.sh` on **Linux, macOS and Windows** instead of the command line.
 
-- Logic test vẫn là `auto-test.sh`, các test case (danh sách, thứ tự, các bước) nằm trong `auto-test.yaml`; ứng dụng
-  nhúng sẵn script + `auto-test.yaml` + `TestFullscreen.apk` + `FakeMap.apk`, nên chỉ cần một file chạy. Đặt một bản
-  `auto-test.sh` / `auto-test.yaml` khác cạnh file chạy thì ứng dụng dùng bản đó (sửa script / test case không cần build
-  lại); danh sách TC trên màn hình lấy từ file YAML đang dùng, file được truyền cho script bằng `--tc-file`.
-- "Nâng cao" → "File test case (YAML)": chọn file test case khác (luôn sửa được, kể cả khi các ô app đang khóa); danh
-  sách TC tải lại theo file đó, lựa chọn được nhớ cho lần mở sau, nút "Mặc định" để dùng lại `auto-test.yaml`.
-- Chọn thiết bị adb, chọn TC: thiết bị Connect Wide chỉ hiện bộ TC_W, Connect Standard/Lite chỉ hiện bộ TC_SL
-  (thiết bị khác / chưa nhận ra thì hiện cả hai), "Kiểm tra môi trường", "Chạy", xem log trực
-  tiếp, kết quả từng TC (bấm vào bất cứ đâu trên ô TC để chọn / bỏ chọn), mở `report.html` (chi tiết từng bước, ảnh lỗi).
-- "Nâng cao": mọi app mà bộ TC dùng (Map/Navi, App 1, App 1 mở/đóng, App 2, app chỉ chạy ngang, Camera; Phone,
-  Vehicle control cho Connect S/L; Bluetooth music, Call, Manual, Gleo cho Connect Wide), để trống = tự dò trên thiết
-  bị; chỉ hiện app của bộ TC đang dùng. Chọn file APK chỉ có cho 2 app test cài lên xe: HomeScreen Guide
-  (TestFullscreen.apk) và Map bên thứ 3 (FakeMap.apk).
-- Ngôn ngữ: Tiếng Việt hoặc English. Lần đầu mở ứng dụng hỏi ngôn ngữ trước khi hiện màn hình chính; lựa chọn được
-  lưu (file `language` trong thư mục của ứng dụng) và đổi lại được ở góc trên bên phải. Log và `report.html` do
-  `auto-test.sh` viết nên vẫn bằng tiếng Việt.
-- Chỉ chạy một bản ứng dụng: mở lần nữa thì cửa sổ đang mở được đưa lên trước (khóa `instance.lock` trong thư
-  mục của ứng dụng, hệ điều hành tự nhả khi ứng dụng thoát, kể cả khi bị crash). Trên Linux Wayland (GNOME/KDE)
-  cửa sổ chỉ được đưa lên khi mở từ dock / menu ứng dụng / trình quản lý file (desktop cấp "activation token");
-  mở bằng lệnh trong terminal thì desktop không cho ứng dụng tự lấy focus. Lối tắt menu: file `autotest-gui.desktop`
-  (`app_id` = `autotest-gui`) trong `~/.local/share/applications`.
-- "Dừng": script dừng sau bước hiện tại và trả lại gear / safety mode / dev mode cho xe (dùng `--stop-file`,
-  chạy được trên cả Windows). Đóng cửa sổ khi đang chạy cũng dừng theo cách này.
+- The test logic is still `auto-test.sh`; the test cases (list, order, steps) live in `auto-test.yaml`. The app
+  embeds the script + `auto-test.yaml` + `TestFullscreen.apk` + `FakeMap.apk`, so a single executable is enough. Put
+  another `auto-test.sh` / `auto-test.yaml` next to the executable and the app uses that copy instead (editing the
+  script / test cases needs no rebuild); the TC list on screen comes from the YAML file in use, which is passed to the
+  script with `--tc-file`.
+- "Advanced" → "Test case file (YAML)": pick another test case file (independent of the app fields; the path box and
+  the "..." button are currently locked by `TC_FILE_EDITABLE` in `src/main.rs`); the TC list reloads from that file,
+  the choice is remembered for the next launch, and the "Default" button switches back to `auto-test.yaml`.
+- Pick an adb device and the TCs: a Connect Wide device shows only the TC_W set, Connect Standard/Lite shows only the
+  TC_SL set (other / unrecognized devices show both). Then "Check environment", "Run", watch the live log and the
+  result of each TC (click anywhere on a TC row to select / deselect it), and open `report.html` (per-step details,
+  failure screenshots).
+- "Advanced": every app the TC set uses (Map/Navi, App 1, App 1 open/close, App 2, landscape-only app, Camera; Phone,
+  Vehicle control for Connect S/L; Bluetooth music, Call, Manual, Gleo for Connect Wide). Leave a field empty to
+  auto-detect it on the device; only the apps of the active TC set are shown. Choosing an APK file is only available
+  for the 2 test apps installed on the vehicle: HomeScreen Guide (TestFullscreen.apk) and the 3rd-party Map
+  (FakeMap.apk).
+- Language: Vietnamese or English. On first launch the app asks for the language before showing the main window; the
+  choice is saved (file `language` in the app data folder) and can be changed in the top-right corner. The log and
+  `report.html` are written by `auto-test.sh`, so they stay in Vietnamese.
+- Single instance: launching the app again brings the open window to the front (lock file `instance.lock` in the app
+  data folder; the OS releases it when the app exits, even on a crash). On Linux Wayland (GNOME/KDE) the window is
+  only raised when launched from the dock / app menu / file manager (the desktop provides an "activation token");
+  when launched from a terminal the desktop does not let the app take focus. Menu shortcut: the file
+  `autotest-gui.desktop` (`app_id` = `autotest-gui`) in `~/.local/share/applications`.
+- "Stop": the script stops after the current step and hands gear / safety mode / dev mode back to the vehicle (uses
+  `--stop-file`, works on Windows too). Closing the window during a run stops it the same way.
 
-## Lần đầu mở ứng dụng: tự cài những gì máy còn thiếu
+## First launch: installing whatever the computer is missing
 
-Ứng dụng tự kiểm tra máy tính; thiếu gì thì hiện hộp thoại liệt kê, bấm **Cài đặt** là tự cài. Bước nào cần
-quyền quản trị thì hệ điều hành hiện hộp thoại xin quyền của chính nó - chỉ cần đồng ý.
-Mọi thành phần trong bảng dưới đều **bắt buộc**: khi còn thiếu bất kỳ mục nào, hộp thoại không đóng được (không có nút
-đóng, Esc / bấm ra ngoài không có tác dụng, phần còn lại của ứng dụng bị khóa): chỉ có **Cài đặt** hoặc
-**Thoát ứng dụng** (máy nào không tự cài được một mục thì dòng đó ghi cách cài tay; cài xong mở lại ứng dụng). Mở lại bất cứ lúc nào bằng nút **Thành phần máy tính** trên thanh trên cùng.
+The app checks the computer; if something is missing it shows a dialog listing it, and **Install** installs it. When a
+step needs administrator rights, the OS shows its own permission prompt - just accept it.
+While a **required** component is missing the dialog cannot be closed (no close button, Esc / clicking outside does
+nothing, the rest of the app is locked): only **Install** or **Quit app** are available (if a component cannot be
+installed automatically on a machine, its row explains how to install it manually; reopen the app afterwards). Reopen
+the dialog at any time with the **Computer components** button in the top bar.
 
 | | Linux | macOS | Windows |
 |---|---|---|---|
-| Xin quyền | 1 hộp thoại mật khẩu (pkexec) cho tất cả | không cần (Python: hộp thoại cài của Apple) | UAC |
-| bash | có sẵn | có sẵn | Git for Windows: winget, không có winget thì bộ cài GitHub |
-| adb | trình quản lý gói (apt/dnf/pacman/zypper) | Platform-Tools của Google | Platform-Tools của Google |
-| Python 3 | trình quản lý gói | Command Line Tools của Apple | winget, không có thì bộ cài python.org (cho người dùng hiện tại) |
-| Pillow | trình quản lý gói, không được thì pip --user | pip --user | pip --user |
-| ffmpeg | trình quản lý gói, không được thì bản dựng sẵn (BtbN) | Homebrew, không có thì bản dựng sẵn (martin-riedl.de) | winget, không có thì bản dựng sẵn (BtbN) |
-| Quyền USB cho adb | udev rule `/etc/udev/rules.d/51-autotest-adb.rules` | - | - |
+| Permission | 1 password prompt (pkexec) for everything | none (Python: Apple's installer dialog) | UAC |
+| bash | preinstalled | preinstalled | Git for Windows: winget, otherwise the GitHub installer |
+| adb | package manager (apt/dnf/pacman/zypper) | Google Platform-Tools | Google Platform-Tools |
+| Python 3 | package manager | Apple Command Line Tools | winget, otherwise the python.org installer (current user) |
+| Pillow (optional) | package manager, otherwise pip --user | pip --user | pip --user |
+| ffmpeg (optional) | package manager, otherwise a prebuilt binary (BtbN) | Homebrew, otherwise a prebuilt binary (martin-riedl.de) | winget, otherwise a prebuilt binary (BtbN) |
+| USB permission for adb | udev rule `/etc/udev/rules.d/51-autotest-adb.rules` | - | - |
 
-Platform-Tools và ffmpeg bản dựng sẵn được đặt trong thư mục của ứng dụng (`~/.local/share/autotest-gui`, `~/Library/Application Support/autotest-gui`,
-`%LOCALAPPDATA%\autotest-gui`) và chỉ được dùng khi máy chưa có adb / ffmpeg nào khác.
-Biến môi trường `AUTOTEST_BASH` chỉ định bash khác nếu cần.
+Platform-Tools and the prebuilt ffmpeg are placed in the app data folder (`~/.local/share/autotest-gui`,
+`~/Library/Application Support/autotest-gui`, `%LOCALAPPDATA%\autotest-gui`) and are only used when the computer has
+no other adb / ffmpeg. The environment variable `AUTOTEST_BASH` selects a different bash if needed.
 
-Pillow và ffmpeg tạm thời là thành phần **không bắt buộc** trong "Thành phần máy tính" (cài lâu;
-`PILLOW_FFMPEG_OPTIONAL` trong `src/setup.rs`): vẫn được liệt kê, thiếu thì ghi "chưa có - bỏ qua được", không chặn ứng
-dụng, chỉ cài khi tick ô "cài". Test vẫn chạy được khi thiếu chúng; tự cài bằng tay: Ubuntu
-`sudo apt install -y python3-pil ffmpeg`, macOS `python3 -m pip install --user pillow` + `brew install ffmpeg`, Windows
-`python -m pip install --user pillow` + `winget install -e --id Gyan.FFmpeg`.
+Pillow and ffmpeg are currently **optional** components in "Computer components" (they take long to install;
+`PILLOW_FFMPEG_OPTIONAL` in `src/setup.rs`): they are still listed, a missing one is shown as "not installed - can be
+skipped", it does not block the app, and it is only installed when its "install" box is ticked. Tests still run
+without them. To install them manually: Ubuntu `sudo apt install -y python3-pil ffmpeg`, macOS
+`python3 -m pip install --user pillow` + `brew install ffmpeg`, Windows `python -m pip install --user pillow` +
+`winget install -e --id Gyan.FFmpeg`.
 
-Những việc không ứng dụng nào làm thay được: bấm "Allow USB debugging" trên thiết bị lần đầu; trên Windows, driver USB
-của thiết bị (nếu Windows không tự nhận).
+What no app can do for you: tap "Allow USB debugging" on the device the first time; on Windows, the device's USB
+driver (if Windows does not detect it automatically).
 
 ## Build
 
-Cần Rust (https://rustup.rs). Trên Linux cần thêm trình biên dịch C: `sudo apt install build-essential`.
+Requires Rust (https://rustup.rs). On Linux a C compiler is also needed: `sudo apt install build-essential`.
 
 ```bash
 cd autotest-gui
 cargo build --release
-# file chạy: target/release/autotest-gui  (Windows: autotest-gui.exe)
+# executable: target/release/autotest-gui  (Windows: autotest-gui.exe)
 ```
 
-Build cả 3 hệ điều hành: đẩy thư mục `AutoTest/` lên GitHub và chạy workflow
-`.github/workflows/autotest-gui.yml` (tab Actions) - file chạy của từng hệ điều hành nằm trong mục Artifacts.
+Building for all 3 operating systems: push the `AutoTest/` folder to GitHub and run the workflow
+`.github/workflows/autotest-gui.yml` (Actions tab) - each OS's executable is in the run's Artifacts section.
 
-macOS: workflow tạo file cài đặt `HomeScreen-AutoTest-macOS-<version>.dmg` (artifact `autotest-gui-macos`, một app chạy
-được trên cả Apple Silicon và Intel, macOS 11+), đóng gói bằng `macos/make-app.sh`. Chỉ cần gửi file `.dmg`: mở ra, kéo
-app vào Applications. App chưa ký bằng chứng chỉ Apple Developer nên lần đầu macOS chặn - cách mở có trong
-`HUONG-DAN-CAI-DAT.txt` đi kèm trong `.dmg` (chuột phải > Open / "Open Anyway", hoặc
-`xattr -dr com.apple.quarantine "/Applications/HomeScreen AutoTest.app"`).
+macOS: the workflow produces the installer `HomeScreen-AutoTest-macOS-<version>.dmg` (artifact `autotest-gui-macos`,
+one app that runs on both Apple Silicon and Intel, macOS 11+), packaged by `macos/make-app.sh`. Only the `.dmg` needs
+to be shared: open it and drag the app into Applications. The app is not signed with an Apple Developer certificate,
+so macOS blocks the first launch - how to open it is described in `INSTALL-macOS.txt` inside the `.dmg` (right-click >
+Open / "Open Anyway", or `xattr -dr com.apple.quarantine "/Applications/HomeScreen AutoTest.app"`).
 
-## Kiểm tra giao diện không cần bấm tay (cho người phát triển)
+## Hands-free UI checks (for developers)
 
-`AUTOTEST_SCREENSHOT=ui.ppm ./autotest-gui` chụp cửa sổ sau khi khởi động rồi thoát;
-thêm `AUTOTEST_SELFTEST=check` để ứng dụng tự bấm "Kiểm tra môi trường", hoặc `AUTOTEST_SELFTEST=install` để tự bấm
-"Cài đặt" trong hộp thoại thành phần, rồi chụp khi chạy xong.
-`AUTOTEST_LANG=vi|en` chọn ngôn ngữ mà không hỏi và không lưu.
+`AUTOTEST_SCREENSHOT=ui.ppm ./autotest-gui` takes a screenshot of the window after startup and exits;
+add `AUTOTEST_SELFTEST=check` to have the app click "Check environment" by itself, `AUTOTEST_SELFTEST=install` to
+click "Install" in the components dialog, or `AUTOTEST_SELFTEST=setup` to just open that dialog, then take the
+screenshot when done.
+`AUTOTEST_LANG=vi|en` selects the language without asking and without saving it.

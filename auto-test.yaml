@@ -1,23 +1,23 @@
-# Test case của auto-test.sh - file mặc định (auto-test.yaml cạnh auto-test.sh), chọn file khác bằng --tc-file FILE.
-# Danh sách TC, thứ tự chạy và các bước của từng TC đều lấy từ file này; auto-test.sh chỉ còn phần thư viện
-# (đọc thiết bị, thao tác, kiểm tra, báo cáo). Sửa file này không cần sửa script / build lại ứng dụng GUI.
+# Test cases for auto-test.sh - the default file (auto-test.yaml next to auto-test.sh); pick another with --tc-file FILE.
+# The TC list, the run order and the steps of each TC all come from this file; auto-test.sh only holds the library
+# (device queries, actions, checks, reporting). Editing this file needs no script change / GUI app rebuild.
 #
-# Mỗi test case (trong test_cases):
-#   id        TC_W_1.0.x | TC_SL_1.0.x (bắt buộc, không trùng)
-#   arg       tên dùng trên dòng lệnh, mặc định = id bỏ "TC_"           platform  W | SL (phải khớp với id)
-#   drive     LHD | RHD | LHD/RHD (mặc định) - máy khác phía lái thì TC là N/A
-#   requires  app TC cần (ghi chú, chưa dùng để kiểm tra)                title / description  ghi chú tự do
-#   setup     lệnh chạy trước bước đầu tiên (local biến, precondition 1|0 [on|off], ...)
-#   steps     danh sách bước, mỗi bước:
-#     action  dòng log của bước ("Step 1: ..."), được đặt trong "..." của bash nên dùng được $VAR / $(...)
-#     run     lệnh thao tác (launch, swipe_window_bar, hide_bars, dtap3, swipe3, vhal, sleep, ...)
-#     checks  lệnh kiểm tra (expect_layout, expect_full, expect_popup, expect_toast, expect_wbar, ...)
-#     step    tên bước khi ghi FAIL (mặc định: tham số đầu của check đầu tiên, vd Step1)
-#     -> chạy run rồi checks; nếu lệnh run cuối cùng lỗi (exit != 0) thì bỏ qua checks và ghi FAIL cho bước
-#        (trừ khi lệnh đó đã tự ghi kết quả, vd hide_bars).
-#   cleanup   lệnh chạy sau bước cuối
-# Mỗi lệnh là một dòng bash; nên viết trong '...' (dấu ' bên trong viết thành ''), lệnh nhiều dòng dùng khối |-.
-# Phần "suite" chỉ để tham khảo, script chưa đọc.
+# Each test case (under test_cases):
+#   id        TC_W_1.0.x | TC_SL_1.0.x (required, unique)
+#   arg       name used on the command line, default = id without "TC_"   platform  W | SL (must match the id)
+#   drive     LHD | RHD | LHD/RHD (default) - on a device with the other driving side the TC is N/A
+#   requires  apps the TC needs (informational, not checked yet)          title / description  free-form notes
+#   setup     commands run before the first step (local variables, precondition 1|0 [on|off], ...)
+#   steps     list of steps, each with:
+#     action  the step's log line ("Step 1: ..."), placed inside bash "..." so $VAR / $(...) can be used
+#     run     action commands (launch, swipe_window_bar, hide_bars, dtap3, swipe3, vhal, sleep, ...)
+#     checks  check commands (expect_layout, expect_full, expect_popup, expect_toast, expect_wbar, ...)
+#     step    step name recorded on FAIL (default: first argument of the first check, e.g. Step1)
+#     -> runs "run" then "checks"; if the last run command fails (exit != 0) the checks are skipped and the step
+#        is recorded as FAIL (unless that command already recorded a result itself, e.g. hide_bars).
+#   cleanup   commands run after the last step
+# Each command is one bash line; write it in '...' (a ' inside becomes ''), multi-line commands use a |- block.
+# The "suite" section is for reference only; the script does not read it yet.
 suite:
   name: HomeScreen Automation Test Suite
   script: ./auto-test.sh
