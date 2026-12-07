@@ -24,10 +24,10 @@ pub fn show(m: &Model, ui: &mut egui::Ui, out: &mut Vec<Msg>) {
 fn device(m: &Model, ui: &mut egui::Ui, out: &mut Vec<Msg>) {
     let running = m.running();
     let devices = &m.devices;
-    ui.label(bold(tr("Thiết bị", "Device")));
+    ui.label(bold(tr("side_panel.device")));
     ui.horizontal(|ui| {
         let selected_text = devices.selected().map(device_label).unwrap_or_else(|| {
-            if devices.list.is_empty() { tr("(không có thiết bị)", "(no device)").into() } else { tr("(chọn thiết bị)", "(pick a device)").into() }
+            if devices.list.is_empty() { tr("side_panel.no_device").into() } else { tr("side_panel.pick_device").into() }
         });
         ui.add_enabled_ui(!running, |ui| {
             egui::ComboBox::from_id_salt("device").width(230.0).selected_text(selected_text).show_ui(ui, |ui| {
@@ -39,8 +39,8 @@ fn device(m: &Model, ui: &mut egui::Ui, out: &mut Vec<Msg>) {
             });
         });
         if ui
-            .add_enabled(!running && !devices.refreshing, egui::Button::new(tr("Tải lại", "Reload")))
-            .on_hover_text(tr("Tải lại danh sách thiết bị adb", "Reload the list of adb devices"))
+            .add_enabled(!running && !devices.refreshing, egui::Button::new(tr("side_panel.reload")))
+            .on_hover_text(tr("side_panel.reload_list_adb_devices"))
             .clicked()
         {
             out.push(Msg::RefreshDevices);
@@ -54,36 +54,30 @@ fn device(m: &Model, ui: &mut egui::Ui, out: &mut Vec<Msg>) {
             "device" => {}
             "unauthorized" => {
                 ui.label(
-                    RichText::new(tr(
-                        "Thiết bị chưa cho phép: bấm 'Allow USB debugging' trên màn hình thiết bị rồi tải lại",
-                        "Device not authorized: tap 'Allow USB debugging' on the device screen, then reload",
-                    ))
+                    RichText::new(tr("side_panel.device_not_authorized_tap_allow"))
                     .color(Status::Blocked.color()),
                 );
             }
             "no permissions" => {
                 ui.label(
-                    RichText::new(tr(
-                        "Linux chưa có quyền USB: cần udev rule (bấm 'Kiểm tra môi trường' để xem hướng dẫn)",
-                        "No USB access on Linux: a udev rule is needed (click 'Check environment' for instructions)",
-                    ))
+                    RichText::new(tr("side_panel.no_usb_access_linux_udev"))
                     .color(Status::Blocked.color()),
                 );
             }
             s => {
-                ui.label(RichText::new(trf!("Trạng thái: {s}", "State: {s}")).color(Status::Blocked.color()));
+                ui.label(RichText::new(trf!("side_panel.state", s = s)).color(Status::Blocked.color()));
             }
         }
     }
     match (&devices.product, devices.reading_product) {
         (_, true) => {
-            ui.label(RichText::new(tr("Đang đọc thông tin thiết bị...", "Reading device info...")).small());
+            ui.label(RichText::new(tr("side_panel.reading_device_info")).small());
         }
         (Some(p), _) => {
             let fam = match runner::family_of(p) {
-                Some("W") => tr("Connect Wide → bộ TC_W", "Connect Wide → TC_W set"),
-                Some(_) => tr("Connect Standard/Lite → bộ TC_SL", "Connect Standard/Lite → TC_SL set"),
-                None => tr("không phải Connect W/S/L", "not a Connect W/S/L"),
+                Some("W") => tr("side_panel.connect_wide_tc_w_set"),
+                Some(_) => tr("side_panel.connect_standard_lite_tc_sl"),
+                None => tr("side_panel.not_connect_w_l"),
             };
             ui.label(RichText::new(format!("{p}: {fam}")).small());
         }
@@ -93,52 +87,52 @@ fn device(m: &Model, ui: &mut egui::Ui, out: &mut Vec<Msg>) {
 
 fn options(m: &Model, ui: &mut egui::Ui, out: &mut Vec<Msg>) {
     let o = &m.options;
-    ui.label(bold(tr("Tùy chọn", "Options")));
+    ui.label(bold(tr("side_panel.options")));
     ui.add_enabled_ui(!m.running(), |ui| {
         egui::Grid::new("options").num_columns(2).spacing([12.0, 12.0]).show(ui, |ui| {
             ui.spacing_mut().interact_size.y = row_height(ui);
-            row_label(ui, "Video");
+            row_label(ui, tr("side_panel.video"));
             let mut video = o.video;
             egui::ComboBox::from_id_salt("video")
                 .selected_text(match video {
-                    "all" => tr("giữ tất cả", "keep all"),
-                    "none" => tr("không quay", "don't record"),
-                    _ => tr("chỉ TC lỗi", "failed TCs only"),
+                    "all" => tr("side_panel.keep_all"),
+                    "none" => tr("side_panel.don_t_record"),
+                    _ => tr("side_panel.failed_tcs_only"),
                 })
                 .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut video, "fail", tr("chỉ TC lỗi", "failed TCs only"));
-                    ui.selectable_value(&mut video, "all", tr("giữ tất cả", "keep all"));
-                    ui.selectable_value(&mut video, "none", tr("không quay", "don't record"));
+                    ui.selectable_value(&mut video, "fail", tr("side_panel.failed_tcs_only"));
+                    ui.selectable_value(&mut video, "all", tr("side_panel.keep_all"));
+                    ui.selectable_value(&mut video, "none", tr("side_panel.don_t_record"));
                 });
             if video != o.video {
                 out.push(Msg::SetVideo(video));
             }
             ui.end_row();
-            row_label(ui, "adb root");
+            row_label(ui, tr("side_panel.adb_root"));
             let mut root = o.root_mode;
             egui::ComboBox::from_id_salt("root")
                 .selected_text(match root {
-                    RootMode::Auto => tr("tự động khi cần", "automatic when needed"),
-                    RootMode::Always => tr("luôn bật", "always on"),
-                    RootMode::Never => tr("không dùng", "never"),
+                    RootMode::Auto => tr("side_panel.automatic_when_needed"),
+                    RootMode::Always => tr("side_panel.always"),
+                    RootMode::Never => tr("side_panel.never"),
                 })
                 .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut root, RootMode::Auto, tr("tự động khi cần", "automatic when needed"));
-                    ui.selectable_value(&mut root, RootMode::Always, tr("luôn bật", "always on"));
-                    ui.selectable_value(&mut root, RootMode::Never, tr("không dùng", "never"));
+                    ui.selectable_value(&mut root, RootMode::Auto, tr("side_panel.automatic_when_needed"));
+                    ui.selectable_value(&mut root, RootMode::Always, tr("side_panel.always"));
+                    ui.selectable_value(&mut root, RootMode::Never, tr("side_panel.never"));
                 });
             if root != o.root_mode {
                 out.push(Msg::SetRootMode(root));
             }
             ui.end_row();
         });
-        ui.label(tr("Thư mục lưu kết quả", "Result folder"));
+        ui.label(tr("side_panel.result_folder"));
         ui.horizontal(|ui| {
             let mut dir = o.out_dir.clone();
             if ui.add(text_field(ui, &mut dir).desired_width(220.0)).changed() {
                 out.push(Msg::SetOutDir(dir));
             }
-            if ui.button(tr("Chọn...", "Browse...")).clicked() {
+            if ui.button(tr("side_panel.browse")).clicked() {
                 if let Some(d) = rfd::FileDialog::new().set_directory(&o.out_dir).pick_folder() {
                     out.push(Msg::SetOutDir(d.to_string_lossy().into_owned()));
                 }
@@ -146,20 +140,17 @@ fn options(m: &Model, ui: &mut egui::Ui, out: &mut Vec<Msg>) {
         });
         // AUTOTEST_SELFTEST=advanced: open, for the screenshot self-check
         let open = std::env::var("AUTOTEST_SELFTEST").is_ok_and(|v| v == "advanced");
-        egui::CollapsingHeader::new(tr("Nâng cao", "Advanced")).id_salt("advanced").default_open(open).show(ui, |ui| advanced(m, ui, out));
+        egui::CollapsingHeader::new(tr("side_panel.advanced")).id_salt("advanced").default_open(open).show(ui, |ui| advanced(m, ui, out));
     });
 }
 
 fn advanced(m: &Model, ui: &mut egui::Ui, out: &mut Vec<Msg>) {
     let o = &m.options;
     // test case file: not part of the locked app overrides below
-    ui.label(tr("File test case (YAML)", "Test case file (YAML)")).on_hover_text(tr(
-        "Danh sách TC và các bước lấy từ file này (--tc-file). Để trống: auto-test.yaml mặc định.",
-        "Test cases and their steps come from this file (--tc-file). Empty: the default auto-test.yaml.",
-    ));
+    ui.label(tr("side_panel.test_case_file_yaml")).on_hover_text(tr("side_panel.test_cases_their_steps_come"));
     ui.horizontal(|ui| {
-        let hint = tr("auto-test.yaml (mặc định)", "auto-test.yaml (default)");
-        let locked = tr("Tạm thời khóa: dùng auto-test.yaml mặc định", "Locked for now: the default auto-test.yaml is used");
+        let hint = tr("side_panel.auto_test_yaml_default");
+        let locked = tr("side_panel.locked_now_default_auto_test");
         let mut path = o.tc_file.clone();
         let field = ui.add_enabled(TC_FILE_EDITABLE, text_field(ui, &mut path).hint_text(hint).desired_width(205.0)).on_disabled_hover_text(locked);
         if field.changed() {
@@ -170,7 +161,7 @@ fn advanced(m: &Model, ui: &mut egui::Ui, out: &mut Vec<Msg>) {
         }
         if ui
             .add_enabled(TC_FILE_EDITABLE, egui::Button::new("..."))
-            .on_hover_text(tr("Chọn file test case", "Pick the test case file"))
+            .on_hover_text(tr("side_panel.pick_test_case_file"))
             .on_disabled_hover_text(locked)
             .clicked()
         {
@@ -178,7 +169,7 @@ fn advanced(m: &Model, ui: &mut egui::Ui, out: &mut Vec<Msg>) {
                 out.push(Msg::ApplyTcFile(f.to_string_lossy().into_owned()));
             }
         }
-        if !o.tc_file.trim().is_empty() && ui.button(tr("Mặc định", "Default")).on_hover_text(tr("Dùng lại auto-test.yaml mặc định", "Back to the default auto-test.yaml")).clicked() {
+        if !o.tc_file.trim().is_empty() && ui.button(tr("side_panel.default")).on_hover_text(tr("side_panel.back_default_auto_test_yaml")).clicked() {
             out.push(Msg::ApplyTcFile(String::new()));
         }
     });
@@ -188,14 +179,14 @@ fn advanced(m: &Model, ui: &mut egui::Ui, out: &mut Vec<Msg>) {
         }
         None => {
             let (w, sl) = (m.tcs.iter().filter(|t| t.family == "W").count(), m.tcs.iter().filter(|t| t.family == "SL").count());
-            ui.label(RichText::new(trf!("{w} TC_W + {sl} TC_SL", "{w} TC_W + {sl} TC_SL")).small());
+            ui.label(RichText::new(trf!("side_panel.tc_w_tc_sl", w = w, sl = sl)).small());
         }
     }
     ui.add_space(8.0);
     let note = if ADVANCED_EDITABLE {
-        tr("App: để trống thì ứng dụng tự dò trên thiết bị.", "Apps: empty = the app finds it on the device.")
+        tr("side_panel.apps_empty_app_finds_device")
     } else {
-        tr("App đang khóa: dùng app mặc định / tự dò trên thiết bị.", "Apps locked: default apps / found on the device.")
+        tr("side_panel.apps_locked_default_apps_found")
     };
     ui.label(RichText::new(note).small());
     ui.add_space(4.0);
@@ -208,17 +199,17 @@ fn advanced(m: &Model, ui: &mut egui::Ui, out: &mut Vec<Msg>) {
                 if family.is_some_and(|f| app.family.is_some_and(|af| af != f)) {
                     continue;
                 }
-                row_label(ui, tr(app.label.0, app.label.1)).on_hover_text(trf!("{}\nDùng ở: {}", "{}\nUsed by: {}", app.flag, tr(app.used_by.0, app.used_by.1)));
+                row_label(ui, tr(app.label)).on_hover_text(trf!("side_panel.used_by", flag = app.flag, tcs = tr(app.used_by)));
                 let mut v = value.clone();
-                if ui.add(text_field(ui, &mut v).hint_text(app.default).desired_width(190.0)).on_hover_text(trf!("Mặc định: {}", "Default: {}", app.default)).changed() {
+                if ui.add(text_field(ui, &mut v).hint_text(app.default).desired_width(190.0)).on_hover_text(trf!("side_panel.default_2", default = app.default)).changed() {
                     out.push(Msg::SetAppValue(i, v));
                 }
                 ui.end_row();
             }
             // the two test apps shipped as APKs: installed on the device when missing
             let apks: [(&str, &String, &str, fn(String) -> Msg); 2] = [
-                (tr("HomeScreen Guide\n(Test Fullscreen)", "HomeScreen Guide\n(Test Fullscreen)"), &o.guide_apk, "TestFullscreen.apk", Msg::SetGuideApk),
-                (tr("Map bên thứ 3\n(Fake Navi)", "3rd party map\n(Fake Navi)"), &o.map3p_apk, "FakeMap.apk", Msg::SetMap3pApk),
+                (tr("side_panel.homescreen_guide_test_fullscreen"), &o.guide_apk, "TestFullscreen.apk", Msg::SetGuideApk),
+                (tr("side_panel.3rd_party_map_fake_navi"), &o.map3p_apk, "FakeMap.apk", Msg::SetMap3pApk),
             ];
             for (label, apk, hint, set) in apks {
                 row_label(ui, label);
@@ -227,7 +218,7 @@ fn advanced(m: &Model, ui: &mut egui::Ui, out: &mut Vec<Msg>) {
                     if ui.add(text_field(ui, &mut v).hint_text(hint).desired_width(145.0)).changed() {
                         out.push(set(v));
                     }
-                    if ui.button("...").on_hover_text(tr("Chọn file APK", "Pick the APK file")).clicked() {
+                    if ui.button("...").on_hover_text(tr("side_panel.pick_apk_file")).clicked() {
                         if let Some(f) = rfd::FileDialog::new().add_filter("APK", &["apk"]).pick_file() {
                             out.push(set(f.to_string_lossy().into_owned()));
                         }
@@ -246,23 +237,23 @@ fn run(m: &Model, ui: &mut egui::Ui, out: &mut Vec<Msg>) {
     let n_selected = m.selected_tcs().count();
     ui.horizontal(|ui| {
         if ui
-            .add_enabled(ready && !running, egui::Button::new(tr("Kiểm tra môi trường", "Check environment")))
-            .on_hover_text(tr("Chỉ kiểm tra máy tính + thiết bị, không thay đổi gì trên xe", "Only checks the computer + device, changes nothing on the vehicle"))
+            .add_enabled(ready && !running, egui::Button::new(tr("side_panel.check_environment")))
+            .on_hover_text(tr("side_panel.only_checks_computer_device_changes"))
             .clicked()
         {
             out.push(Msg::Start { check_only: true });
         }
-        let run = egui::Button::new(RichText::new(trf!("▶ Chạy {n_selected} TC", "▶ Run {n_selected} TC")).strong());
+        let run = egui::Button::new(RichText::new(trf!("side_panel.run_tc", n_selected = n_selected)).strong());
         let why_not = if m.options.tc_file_error.is_some() {
-            tr("File test case không đọc được (xem mục Nâng cao)", "The test case file cannot be read (see Advanced)")
+            tr("side_panel.test_case_file_cannot_read")
         } else if !ready {
-            tr("Thiếu bash hoặc script", "bash or the script is missing")
+            tr("side_panel.bash_script_missing")
         } else if !device_ok {
-            tr("Chọn một thiết bị đang ở trạng thái 'device'", "Pick a device in the 'device' state")
+            tr("side_panel.pick_device_device_state")
         } else if n_selected == 0 {
-            tr("Chọn ít nhất một test case", "Select at least one test case")
+            tr("side_panel.select_at_least_one_test")
         } else {
-            tr("Chạy các test case đã chọn", "Run the selected test cases")
+            tr("side_panel.run_selected_test_cases")
         };
         if ui.add_enabled(ready && device_ok && n_selected > 0 && !running, run).on_hover_text(why_not).on_disabled_hover_text(why_not).clicked() {
             out.push(Msg::Start { check_only: false });
@@ -273,23 +264,23 @@ fn run(m: &Model, ui: &mut egui::Ui, out: &mut Vec<Msg>) {
         ui.horizontal(|ui| {
             ui.spinner();
             ui.label(if stopping {
-                tr("Đang dừng...", "Stopping...")
+                tr("side_panel.stopping")
             } else if active.check_only {
-                tr("Đang kiểm tra...", "Checking...")
+                tr("side_panel.checking")
             } else {
-                tr("Đang chạy...", "Running...")
+                tr("side_panel.running")
             });
         });
         ui.horizontal(|ui| {
             if ui
-                .add_enabled(!stopping, egui::Button::new(tr("■ Dừng", "■ Stop")))
-                .on_hover_text(tr("Dừng sau bước hiện tại, trả lại gear/safety mode/dev mode", "Stop after the current step, restore gear/safety mode/dev mode"))
+                .add_enabled(!stopping, egui::Button::new(tr("side_panel.stop")))
+                .on_hover_text(tr("side_panel.stop_after_current_step_restore"))
                 .clicked()
             {
                 out.push(Msg::Stop);
             }
             if stopping
-                && ui.button(tr("Buộc dừng", "Force stop")).on_hover_text(tr("Kết thúc ngay tiến trình (không trả lại trạng thái xe)", "Kill the process now (the vehicle state is not restored)")).clicked()
+                && ui.button(tr("side_panel.force_stop")).on_hover_text(tr("side_panel.kill_process_now_vehicle_state")).clicked()
             {
                 out.push(Msg::ForceStop);
             }
@@ -316,10 +307,10 @@ fn run(m: &Model, ui: &mut egui::Ui, out: &mut Vec<Msg>) {
     if let Some(dir) = &m.run.result_dir {
         ui.horizontal(|ui| {
             let report = dir.join("report.html");
-            if ui.add_enabled(report.is_file(), egui::Button::new(tr("Mở report.html", "Open report.html"))).clicked() {
+            if ui.add_enabled(report.is_file(), egui::Button::new(tr("side_panel.open_report_html"))).clicked() {
                 out.push(Msg::OpenPath(report));
             }
-            if ui.button(tr("Mở thư mục kết quả", "Open result folder")).clicked() {
+            if ui.button(tr("side_panel.open_result_folder")).clicked() {
                 out.push(Msg::OpenPath(dir.clone()));
             }
         });

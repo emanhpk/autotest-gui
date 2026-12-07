@@ -24,7 +24,7 @@ use crate::runner::{command, find_bash, which};
 
 /// The tool cannot be installed by the app on this OS.
 fn not_installable() -> String {
-    tr("không tự cài được trên hệ điều hành này", "cannot be installed automatically on this OS").into()
+    tr("setup.cannot_installed_automatically_this_os").into()
 }
 
 #[cfg(windows)]
@@ -54,19 +54,19 @@ impl Tool {
             Tool::Bash => "bash",
             Tool::Adb => "adb (Android Platform-Tools)",
             Tool::Python => "Python 3",
-            Tool::Pillow => tr("Pillow (thư viện ảnh của Python)", "Pillow (Python imaging library)"),
+            Tool::Pillow => tr("setup.pillow_python_imaging_library"),
             Tool::Ffmpeg => "ffmpeg",
-            Tool::UsbAccess => tr("Quyền USB cho adb (udev)", "USB access for adb (udev)"),
+            Tool::UsbAccess => tr("setup.usb_access_adb_udev"),
         }
     }
     pub fn purpose(self) -> &'static str {
         match self {
-            Tool::Bash => tr("chạy auto-test.sh", "runs auto-test.sh"),
-            Tool::Adb => tr("điều khiển thiết bị", "controls the device"),
-            Tool::Python => tr("tìm nút, đọc Toast, cử chỉ 3 ngón, viết report", "finds buttons, reads Toasts, 3-finger gestures, writes the report"),
-            Tool::Pillow => tr("vẽ khung + lỗi lên ảnh FAIL", "draws boxes + errors on FAIL screenshots"),
-            Tool::Ffmpeg => tr("ghép video TC dài hơn 180s", "joins videos of TCs longer than 180s"),
-            Tool::UsbAccess => tr("adb mở được thiết bị USB mà không cần root", "lets adb open USB devices without root"),
+            Tool::Bash => tr("setup.runs_auto_test_sh"),
+            Tool::Adb => tr("setup.controls_device"),
+            Tool::Python => tr("setup.finds_buttons_reads_toasts_3"),
+            Tool::Pillow => tr("setup.draws_boxes_errors_fail_screenshots"),
+            Tool::Ffmpeg => tr("setup.joins_videos_tcs_longer_than"),
+            Tool::UsbAccess => tr("setup.lets_adb_open_usb_devices"),
         }
     }
     /// Required components: the app does not open until all of them are present. Optional ones (Pillow, ffmpeg for
@@ -78,7 +78,7 @@ impl Tool {
     }
 }
 
-/// Pillow and ffmpeg are optional in "Thành phần máy tính" (false: required again, like the other components).
+/// Pillow and ffmpeg are optional in "Computer components" (false: required again, like the other components).
 const PILLOW_FFMPEG_OPTIONAL: bool = true;
 
 #[derive(Clone, Debug)]
@@ -208,7 +208,7 @@ pub fn detect() -> Vec<Req> {
     let pm_label = linux::linux_pkg_manager().map(|(pm, _)| pm).unwrap_or("");
     let via_pkg = |tool: Tool| {
         if linux_root {
-            trf!("{} install {} (hỏi mật khẩu quản trị)", "{} install {} (asks for the admin password)", pm_label, linux::linux_package(pm_label, tool).unwrap_or(""))
+            trf!("setup.install_asks_admin_password", pm_label = pm_label, linux = linux::linux_package(pm_label, tool).unwrap_or(""))
         } else {
             String::new()
         }
@@ -224,14 +224,14 @@ pub fn detect() -> Vec<Req> {
         found: bash.map(|b| b.display().to_string()).unwrap_or_default(),
         how: if cfg!(windows) {
             if winget() {
-                tr("winget Git.Git (Windows hỏi quyền quản trị)", "winget Git.Git (Windows asks for admin rights)").into()
+                tr("setup.winget_git_git_windows_asks").into()
             } else {
-                tr("tải bộ cài từ GitHub git-for-windows (Windows hỏi quyền quản trị)", "downloads the installer from GitHub git-for-windows (Windows asks for admin rights)").into()
+                tr("setup.downloads_installer_from_github_git").into()
             }
         } else {
             via_pkg(Tool::Bash)
         },
-        manual: tr("cài Git for Windows: https://git-scm.com/download/win", "install Git for Windows: https://git-scm.com/download/win").into(),
+        manual: tr("setup.install_git_windows_https_git").into(),
     });
 
     // adb: platform-tools from Google into the app folder works everywhere without admin rights
@@ -240,7 +240,7 @@ pub fn detect() -> Vec<Req> {
         tool: Tool::Adb,
         ok: adb.is_some(),
         found: adb.as_ref().and_then(|a| first_line(command(a).arg("version"))).unwrap_or_default(),
-        how: if linux_root { via_pkg(Tool::Adb) } else { tr("tải Platform-Tools chính thức của Google vào thư mục của ứng dụng", "downloads Google's official Platform-Tools into the app folder").into() },
+        how: if linux_root { via_pkg(Tool::Adb) } else { tr("setup.downloads_google_official_platform_tools").into() },
         manual: "https://developer.android.com/tools/releases/platform-tools".into(),
     });
 
@@ -251,12 +251,12 @@ pub fn detect() -> Vec<Req> {
         found: python.as_ref().map(|(p, v)| format!("{v} ({})", p.display())).unwrap_or_default(),
         how: if cfg!(windows) {
             if winget() {
-                tr("winget Python 3.12 (cho người dùng hiện tại)", "winget Python 3.12 (for the current user)").into()
+                tr("setup.winget_python_3_12_current").into()
             } else {
-                tr("tải bộ cài python.org (cho người dùng hiện tại)", "downloads the python.org installer (for the current user)").into()
+                tr("setup.downloads_python_org_installer_current").into()
             }
         } else if cfg!(target_os = "macos") {
-            tr("Command Line Tools của Apple (macOS hiện hộp thoại, bấm Cài đặt)", "Apple Command Line Tools (macOS shows a dialog, click Install)").into()
+            tr("setup.apple_command_line_tools_macos").into()
         } else {
             via_pkg(Tool::Python)
         },
@@ -268,7 +268,7 @@ pub fn detect() -> Vec<Req> {
     reqs.push(Req {
         tool: Tool::Pillow,
         ok: pillow,
-        found: if pillow { tr("có", "installed").into() } else { String::new() },
+        found: if pillow { tr("setup.installed").into() } else { String::new() },
         how: if cfg!(target_os = "linux") && linux_root { via_pkg(Tool::Pillow) } else { "pip install --user pillow".into() },
         manual: "python -m pip install --user pillow".into(),
     });
@@ -286,7 +286,7 @@ pub fn detect() -> Vec<Req> {
         } else if cfg!(target_os = "linux") && linux_root {
             via_pkg(Tool::Ffmpeg)
         } else {
-            trf!("tải bản dựng sẵn vào {}", "downloads a prebuilt build into {}", ffmpeg_dir().display())
+            trf!("setup.downloads_prebuilt_build_into", ffmpeg_dir = ffmpeg_dir().display())
         },
         manual: "https://ffmpeg.org/download.html".into(),
     });
@@ -297,8 +297,8 @@ pub fn detect() -> Vec<Req> {
         reqs.push(Req {
             tool: Tool::UsbAccess,
             ok,
-            found: if ok { tr("đã có udev rule cho adb", "udev rule for adb present").into() } else { String::new() },
-            how: if which("pkexec").is_some() { trf!("ghi {} (hỏi mật khẩu quản trị)", "writes {} (asks for the admin password)", linux::UDEV_RULE_FILE) } else { String::new() },
+            found: if ok { tr("setup.udev_rule_adb_present").into() } else { String::new() },
+            how: if which("pkexec").is_some() { trf!("setup.writes_asks_admin_password", linux = linux::UDEV_RULE_FILE) } else { String::new() },
             manual: format!("sudo sh -c 'echo {:?} > {} && udevadm control --reload-rules && udevadm trigger'", linux::UDEV_RULE, linux::UDEV_RULE_FILE),
         });
     }

@@ -15,11 +15,11 @@ pub fn show(m: &Model, ui: &mut egui::Ui, out: &mut Vec<Msg>) {
         let missing = m.setup.missing_required();
         // the label does not change while the computer is being checked: the button keeps its size
         let text = if missing > 0 {
-            RichText::new(trf!("⚠ Thiếu {missing} thành phần - bấm để cài", "⚠ {missing} components missing - click to install")).color(Status::Fail.color()).strong()
+            RichText::new(trf!("top_bar.components_missing_click_install", missing = missing)).color(Status::Fail.color()).strong()
         } else {
-            RichText::new(tr("Thành phần máy tính", "Computer components"))
+            RichText::new(tr("top_bar.computer_components"))
         };
-        if ui.button(text).on_hover_text(tr("Kiểm tra / tự cài bash, adb, Python... cho máy tính này", "Check / install bash, adb, Python... on this computer")).clicked() {
+        if ui.button(text).on_hover_text(tr("top_bar.check_install_bash_adb_python")).clicked() {
             out.push(Msg::OpenSetup);
         }
         ui.separator();
@@ -29,12 +29,9 @@ pub fn show(m: &Model, ui: &mut egui::Ui, out: &mut Vec<Msg>) {
             }
             None => {
                 let hint = if cfg!(windows) {
-                    tr(
-                        "Không tìm thấy Git Bash - cài Git for Windows (https://git-scm.com/download/win) rồi mở lại ứng dụng",
-                        "Git Bash not found - install Git for Windows (https://git-scm.com/download/win) and reopen the app",
-                    )
+                    tr("top_bar.git_bash_not_found_install")
                 } else {
-                    tr("Không tìm thấy bash", "bash not found")
+                    tr("top_bar.bash_not_found")
                 };
                 ui.label(RichText::new(hint).color(Status::Fail.color()));
             }
@@ -65,7 +62,7 @@ pub fn show(m: &Model, ui: &mut egui::Ui, out: &mut Vec<Msg>) {
                     ui.selectable_value(&mut picked, lang, lang.native_name());
                 }
             });
-            ui.label(tr("Ngôn ngữ", "Language"));
+            ui.label(tr("top_bar.language"));
             if picked != current {
                 out.push(Msg::PickLanguage(picked));
             }

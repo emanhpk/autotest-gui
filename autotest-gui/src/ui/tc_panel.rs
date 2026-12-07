@@ -24,17 +24,17 @@ pub fn show(m: &Model, ui: &mut egui::Ui, out: &mut Vec<Msg>) {
                 let n_sel = m.tcs.iter().filter(|t| t.family == family && t.selected).count();
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 10.0;
-                    ui.label(bold(trf!("{title} - đã chọn {n_sel}/{n}", "{title} - {n_sel}/{n} selected")));
+                    ui.label(bold(trf!("tc_panel.selected", title = title, n_sel = n_sel, n = n)));
                     ui.add_enabled_ui(!running, |ui| {
-                        if ui.small_button(bold(tr("Tất cả", "All"))).clicked() {
+                        if ui.small_button(bold(tr("tc_panel.all"))).clicked() {
                             out.push(Msg::PickTcs { family, pick: Pick::All });
                         }
-                        if ui.small_button(bold(tr("Bỏ chọn", "None"))).clicked() {
+                        if ui.small_button(bold(tr("tc_panel.none"))).clicked() {
                             out.push(Msg::PickTcs { family, pick: Pick::None });
                         }
                         if ui
-                            .small_button(bold(tr("Chỉ TC lỗi", "Failed only")))
-                            .on_hover_text(tr("Chọn lại các TC FAIL/BLOCKED của lần chạy trước", "Select the FAIL/BLOCKED TCs of the last run again"))
+                            .small_button(bold(tr("tc_panel.failed_only")))
+                            .on_hover_text(tr("tc_panel.select_fail_blocked_tcs_last"))
                             .clicked()
                         {
                             out.push(Msg::PickTcs { family, pick: Pick::Failed });

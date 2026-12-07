@@ -6,102 +6,96 @@ pub const ADVANCED_EDITABLE: bool = false;
 /// auto-test.yaml is used; "Default" stays usable to drop a file picked on an earlier start.
 pub const TC_FILE_EDITABLE: bool = false;
 
-/// Text in both languages: (Vietnamese, English).
-pub type Text2 = (&'static str, &'static str);
-
 /// An app the test cases use, overridable in "Advanced" (auto-test.sh flag; package or package/activity).
 pub struct AppOverride {
     pub flag: &'static str,
-    pub label: Text2,
+    /// key of its name in strings/*.strings
+    pub label: &'static str,
     /// what auto-test.sh uses when the field is empty
     pub default: &'static str,
     /// test family that needs it (None: both)
     pub family: Option<&'static str>,
-    pub used_by: Text2,
-}
-
-/// The same text in both languages (TC ids, names).
-const fn same(t: &'static str) -> Text2 {
-    (t, t)
+    /// key of the test cases that use it in strings/*.strings
+    pub used_by: &'static str,
 }
 
 pub const APPS: &[AppOverride] = &[
     AppOverride {
         flag: "--map-pkg",
-        label: same("Map / Navi"),
+        label: "app.map_pkg",
         default: "com.autoever.navi",
         family: None,
-        used_by: ("hầu hết TC (app phía tài xế)", "most TCs (driver-side app)"),
+        used_by: "app.map_pkg.used_by",
     },
     AppOverride {
         flag: "--app1",
-        label: same("App 1 (media)"),
+        label: "app.app1",
         default: "W: com.android.car.media, SL: radio / BT music",
         family: None,
-        used_by: ("TC bố cục, Window bar, full screen", "layout, Window bar, full screen TCs"),
+        used_by: "app.app1.used_by",
     },
     AppOverride {
         flag: "--app1-close",
-        label: ("App 1 (mở / đóng app)", "App 1 (open / close app)"),
+        label: "app.app1_close",
         default: "ai.umos.appmarket/.MainActivity",
         family: None,
-        used_by: same("W_1.0.28-31, 34-36, 41-44"),
+        used_by: "app.app1_close.used_by",
     },
     AppOverride {
         flag: "--app2",
-        label: same("App 2 (radio)"),
+        label: "app.app2",
         default: "ai.umos.radioapp/ai.umos.mediaapp.main.screen.AutoPlayMediaAppActivity",
         family: None,
-        used_by: same("W_1.0.28, 29, 32-36, 39-43, 46-48; SL_1.0.29, 30, 35, 38-43, 45, 50-52, 55-58"),
+        used_by: "app.app2.used_by",
     },
     AppOverride {
         flag: "--landscape-app",
-        label: ("App chỉ chạy ngang", "Landscape-only app"),
+        label: "app.landscape_app",
         default: "com.mobis.app.manual / ai.umos.vehiclecontrol",
         family: None,
-        used_by: same("W_1.0.1, 12, 17, 18, 21, 24, 25, 32-36, 38, 46, 47; SL_1.0.15, 20, 27, 33-37, 46, 50, 51, 55-58"),
+        used_by: "app.landscape_app.used_by",
     },
     AppOverride {
         flag: "--camera",
-        label: same("Camera"),
+        label: "app.camera",
         default: "com.lge.app.car.camerahmi/.CameraAppActivity",
         family: None,
-        used_by: same("W_1.0.41-43, SL_1.0.38-43"),
+        used_by: "app.camera.used_by",
     },
-    AppOverride { flag: "--phone", label: same("Phone"), default: "com.mobis.app.phone", family: Some("SL"), used_by: same("SL_1.0.59") },
+    AppOverride { flag: "--phone", label: "app.phone", default: "com.mobis.app.phone", family: Some("SL"), used_by: "app.phone.used_by" },
     AppOverride {
         flag: "--vehicle-control",
-        label: same("Vehicle control"),
+        label: "app.vehicle_control",
         default: "ai.umos.vehiclecontrol",
         family: Some("SL"),
-        used_by: same("SL_1.0.59"),
+        used_by: "app.vehicle_control.used_by",
     },
     AppOverride {
         flag: "--bt-music",
-        label: same("Bluetooth music"),
+        label: "app.bt_music",
         default: "com.hmg.app.car.btaudio/.MainActivity",
         family: Some("W"),
-        used_by: same("W_1.0.46"),
+        used_by: "app.bt_music.used_by",
     },
     AppOverride {
         flag: "--call",
-        label: same("Call"),
+        label: "app.call",
         default: "com.hmg.app.car.btphonehmi/.MainActivity",
         family: Some("W"),
-        used_by: same("W_1.0.46, W_1.0.47"),
+        used_by: "app.call.used_by",
     },
     AppOverride {
         flag: "--manual",
-        label: same("Manual"),
+        label: "app.manual",
         default: "com.lge.app.car.manualhmi/.presentation.activities.MainActivity",
         family: Some("W"),
-        used_by: same("W_1.0.46"),
+        used_by: "app.manual.used_by",
     },
     AppOverride {
         flag: "--gleo",
-        label: same("Gleo"),
+        label: "app.gleo",
         default: "ai.umos.ambientai/.GenesisLauncherAlias",
         family: Some("W"),
-        used_by: same("W_1.0.47"),
+        used_by: "app.gleo.used_by",
     },
 ];

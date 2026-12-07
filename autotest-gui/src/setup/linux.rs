@@ -69,7 +69,7 @@ pub(super) fn udev_rules_present() -> bool {
 
 /// Linux: everything that needs root in ONE pkexec call (one password prompt).
 fn install_linux(tools: &[Tool], tx: &Sender<SetupMsg>) -> Result<(), String> {
-    let (pm, install) = linux_pkg_manager().ok_or(tr("không nhận ra trình quản lý gói", "unknown package manager"))?;
+    let (pm, install) = linux_pkg_manager().ok_or(tr("setup_linux.unknown_package_manager"))?;
     let pkgs: Vec<&str> = tools.iter().filter_map(|t| linux_package(pm, *t)).collect();
     let mut script = String::from("set -e\n");
     if !pkgs.is_empty() {
@@ -82,7 +82,7 @@ fn install_linux(tools: &[Tool], tx: &Sender<SetupMsg>) -> Result<(), String> {
         script.push_str(&format!("printf '%s\\n' '{UDEV_RULE}' > {UDEV_RULE_FILE}\n"));
         script.push_str("udevadm control --reload-rules || true\nudevadm trigger || true\n");
     }
-    let _ = tx.send(SetupMsg::Log(tr("Linux sẽ hỏi mật khẩu quản trị một lần cho tất cả các bước dưới đây", "Linux asks for the admin password once for all the steps below").into()));
+    let _ = tx.send(SetupMsg::Log(tr("setup_linux.linux_asks_admin_password_once").into()));
     run(command("pkexec").args(["/bin/sh", "-c", &script]), tx)?;
     if tools.contains(&Tool::UsbAccess) {
         // adb keeps the old (no permission) handle until its server restarts
@@ -121,7 +121,7 @@ pub(super) fn install(tools: &[Tool], tx: &Sender<SetupMsg>, step: &dyn Fn(Tool,
             Tool::Adb => install_platform_tools(tx),
             Tool::Ffmpeg => install_ffmpeg_static(tx),
             Tool::Pillow => install_pillow_pip(tx),
-            _ => Err(tr("cần pkexec để cài", "pkexec is needed to install").into()),
+            _ => Err(tr("setup_linux.pkexec_needed_install").into()),
         };
         step(t, res);
     }

@@ -23,7 +23,8 @@ A desktop app (egui) that runs `auto-test.sh` on **Linux, macOS and Windows** in
   (FakeMap.apk).
 - Language: Vietnamese or English. On first launch the app asks for the language before showing the main window; the
   choice is saved (file `language` in the app data folder) and can be changed in the top-right corner. The log and
-  `report.html` are written by `auto-test.sh`, so they stay in Vietnamese.
+  `report.html` are written by `auto-test.sh`, so they stay in Vietnamese. The texts of the app are not in the code:
+  they are in `strings/vi.strings` and `strings/en.strings` (see "Texts" below).
 - Single instance: launching the app again brings the open window to the front (lock file `instance.lock` in the app
   data folder; the OS releases it when the app exits, even on a crash). On Linux Wayland (GNOME/KDE) the window is
   only raised when launched from the dock / app menu / file manager (the desktop provides an "activation token");
@@ -79,9 +80,30 @@ One-way data flow (Model - Message - Update - View):
 | `src/runner.rs`, `src/events.rs` | bash / adb processes; the script's `--events` contract |
 | `src/setup/` | "Computer components": detection and install order in `mod.rs`, installs shared by every OS in `common.rs`, the OS-specific ones in `linux.rs` / `windows.rs` / `macos.rs` |
 | `src/assets.rs`, `src/config.rs`, `src/i18n.rs`, `src/instance.rs`, `src/selftest.rs` | Embedded files, fixed settings, languages, single instance, screenshot self-check |
+| `strings/vi.strings`, `strings/en.strings` | Every text of the app, one file per language (see "Texts") |
 
-Tests: `cargo test` (GUI rules, event parsing, embedded files) and `../tests/script-tests.sh` (the script without a
-device).
+Tests: `cargo test` (GUI rules, event parsing, embedded files, text files) and `../tests/script-tests.sh` (the script
+without a device).
+
+### Texts
+
+Each language has a raw text file in `strings/`, built into the app. One line per text, grouped by the module that
+shows it:
+
+```
+# comment
+side_panel.used_by = {flag}\nUsed by: {tcs}
+```
+
+- The code names a text by its key: `tr("side_panel.open_report_html")`, or `trf!("side_panel.used_by", flag = ...,
+  tcs = ...)` for a text with `{name}` placeholders. `{{` / `}}` give `{` / `}`.
+- In a text: `\n` new line, `\t` tab, `\s` a space (for a space at the start / end), `\\` a backslash.
+- Both files must have the same keys and, per key, the same placeholders; every key used in the code must exist and
+  every key in the files must be used. `cargo test` checks all of this.
+- A key missing in the current language falls back to the other language, then to the key itself.
+- To fix a wording without rebuilding, put an edited copy in a `strings` folder next to the app
+  (`strings/en.strings`); it replaces the built-in file (ignored if it does not parse).
+- Adding a language: a new `strings/<code>.strings`, plus the `Lang` entry and `BUILT_IN` in `src/i18n.rs`.
 
 ## Build
 

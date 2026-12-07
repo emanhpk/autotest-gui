@@ -1,0 +1,212 @@
+# autotest-gui: texts in Tiếng Việt (vi). One line per text: key = text.
+# {name} is filled in by the app; \n = new line, \s = a space at the start / end, \\ = \.
+# The keys and the {placeholders} must be the same in every language file (checked by cargo test).
+
+# ---- assets
+assets.could_not_read = Không đọc được {p}: {e}
+assets.could_not_create_folder = Không tạo được thư mục {dir}: {e}
+assets.could_not_create_folder_2 = Không tạo được thư mục {lib}: {e}
+assets.could_not_write = Không ghi được {path}: {e}
+assets.could_not_read_2 = Không đọc được {path}: {e}
+assets.has_no_test_case_id = {path} không có test case nào (cần các dòng '- id: TC_W_1.0.x' / '- id: TC_SL_1.0.x')
+
+# ---- runner
+runner.could_not_run_adb_install = không chạy được adb ({e}) - cài Android Platform-Tools và thêm vào PATH
+
+# ---- services
+services.error_could_not_create_result = [LỖI] Không tạo được thư mục kết quả {cwd}: {e}
+services.error_could_not_run_bash = [LỖI] Không chạy được bash ({bash}): {e}
+
+# ---- update
+update.gui_stopping_script_restores_vehicle = [GUI] Đang dừng: script trả lại trạng thái xe sau bước hiện tại...
+update.gui_process_killed_vehicle_state = [GUI] Đã buộc dừng tiến trình (trạng thái xe có thể chưa được trả lại)
+update.result_pass_fail_blocked_n = Kết quả: {status}   PASS={pass} FAIL={fail} BLOCKED={blocked} N/A={na}
+update.environment_check_errors_warnings = Kiểm tra môi trường: {errors} lỗi, {warnings} cảnh báo
+update.stopped_request_vehicle_state_was = Đã dừng theo yêu cầu - trạng thái xe đã được trả lại
+update.process_was_killed = Tiến trình bị buộc dừng
+update.environment_ok_ready_run_tests = Môi trường đạt: có thể chạy test
+update.environment_not_ready_fix_l = Môi trường chưa đạt: sửa các dòng [LỖI] trong log
+update.invalid_arguments_see_log = Tham số không hợp lệ (xem log)
+update.could_not_read_homescreen_layout = Không đọc được bố cục HomeScreen (xem log)
+update.environment_not_ready_fix_l_2 = Môi trường chưa đạt: sửa các dòng [LỖI] trong log rồi chạy lại
+update.script_exited_with_code = Script kết thúc với mã {c}
+update.gui_finished_exit_code = [GUI] Kết thúc (mã thoát {code})
+
+# ---- setup_common
+setup_common.could_not_run = không chạy được: {e}
+setup_common.exited_with_code = kết thúc với mã {status}
+setup_common.downloading = Tải {url}
+setup_common.no_curl_download_file = không có curl để tải file
+setup_common.no_unzip_extract_archive = không có unzip để giải nén
+setup_common.python_missing = chưa có Python
+setup_common.no_ffmpeg_downloaded_file = không thấy ffmpeg trong file tải về
+setup_common.no_tar_python_extract_archive = không có tar / Python để giải nén
+
+# ---- setup_linux
+setup_linux.unknown_package_manager = không nhận ra trình quản lý gói
+setup_linux.linux_asks_admin_password_once = Linux sẽ hỏi mật khẩu quản trị một lần cho tất cả các bước dưới đây
+setup_linux.pkexec_needed_install = cần pkexec để cài
+
+# ---- setup_macos
+setup_macos.waiting_command_line_tools_install = Đang chờ cài Command Line Tools (bấm 'Cài đặt' trong hộp thoại của macOS)...
+setup_macos.still_waiting_min = \s vẫn đang chờ ({value} phút)...
+setup_macos.timed_out_waiting_command_line = hết thời gian chờ Command Line Tools
+
+# ---- setup
+setup.cannot_installed_automatically_this_os = không tự cài được trên hệ điều hành này
+setup.pillow_python_imaging_library = Pillow (thư viện ảnh của Python)
+setup.usb_access_adb_udev = Quyền USB cho adb (udev)
+setup.runs_auto_test_sh = chạy auto-test.sh
+setup.controls_device = điều khiển thiết bị
+setup.finds_buttons_reads_toasts_3 = tìm nút, đọc Toast, cử chỉ 3 ngón, viết report
+setup.draws_boxes_errors_fail_screenshots = vẽ khung + lỗi lên ảnh FAIL
+setup.joins_videos_tcs_longer_than = ghép video TC dài hơn 180s
+setup.lets_adb_open_usb_devices = adb mở được thiết bị USB mà không cần root
+setup.install_asks_admin_password = {pm_label} install {linux} (hỏi mật khẩu quản trị)
+setup.winget_git_git_windows_asks = winget Git.Git (Windows hỏi quyền quản trị)
+setup.downloads_installer_from_github_git = tải bộ cài từ GitHub git-for-windows (Windows hỏi quyền quản trị)
+setup.install_git_windows_https_git = cài Git for Windows: https://git-scm.com/download/win
+setup.downloads_google_official_platform_tools = tải Platform-Tools chính thức của Google vào thư mục của ứng dụng
+setup.winget_python_3_12_current = winget Python 3.12 (cho người dùng hiện tại)
+setup.downloads_python_org_installer_current = tải bộ cài python.org (cho người dùng hiện tại)
+setup.apple_command_line_tools_macos = Command Line Tools của Apple (macOS hiện hộp thoại, bấm Cài đặt)
+setup.installed = có
+setup.downloads_prebuilt_build_into = tải bản dựng sẵn vào {ffmpeg_dir}
+setup.udev_rule_adb_present = đã có udev rule cho adb
+setup.writes_asks_admin_password = ghi {linux} (hỏi mật khẩu quản trị)
+
+# ---- setup_windows
+setup_windows.64_bit_git_installer_not = không tìm thấy bộ cài Git 64-bit
+
+# ---- log_panel
+log_panel.log = Log
+log_panel.auto_scroll = Tự cuộn
+log_panel.errors_warnings_only = Chỉ lỗi / cảnh báo
+log_panel.copy = Sao chép
+log_panel.clear = Xóa
+
+# ---- setup_window
+setup_window.components_needed_this_computer = Thành phần cần thiết trên máy tính này
+setup_window.checking_computer = Đang kiểm tra máy tính...
+setup_window.this_computer_has_everything_needed = ✓ Máy tính đã có đủ thành phần để chạy test.
+setup_window.optional_components_tick_install_install = Thành phần không bắt buộc: tick vào ô "cài" nếu muốn cài.
+setup_window.component = Thành phần
+setup_window.status = Trạng thái
+setup_window.optional = (không bắt buộc)
+setup_window.install_by_hand = cài tay: {manual}
+setup_window.not_installed_can_skipped = chưa có - bỏ qua được
+setup_window.install = cài
+setup_window.missing = thiếu
+setup_window.install_2 = Cài đặt ({n})
+setup_window.quit_app = Thoát ứng dụng
+setup_window.close = Đóng
+setup_window.installing_don_t_close_app = Đang cài... (đừng đóng ứng dụng)
+
+# ---- side_panel
+side_panel.adb_root = adb root
+side_panel.video = Video
+side_panel.device = Thiết bị
+side_panel.no_device = (không có thiết bị)
+side_panel.pick_device = (chọn thiết bị)
+side_panel.reload = Tải lại
+side_panel.reload_list_adb_devices = Tải lại danh sách thiết bị adb
+side_panel.device_not_authorized_tap_allow = Thiết bị chưa cho phép: bấm 'Allow USB debugging' trên màn hình thiết bị rồi tải lại
+side_panel.no_usb_access_linux_udev = Linux chưa có quyền USB: cần udev rule (bấm 'Kiểm tra môi trường' để xem hướng dẫn)
+side_panel.state = Trạng thái: {s}
+side_panel.reading_device_info = Đang đọc thông tin thiết bị...
+side_panel.connect_wide_tc_w_set = Connect Wide → bộ TC_W
+side_panel.connect_standard_lite_tc_sl = Connect Standard/Lite → bộ TC_SL
+side_panel.not_connect_w_l = không phải Connect W/S/L
+side_panel.options = Tùy chọn
+side_panel.keep_all = giữ tất cả
+side_panel.don_t_record = không quay
+side_panel.failed_tcs_only = chỉ TC lỗi
+side_panel.automatic_when_needed = tự động khi cần
+side_panel.always = luôn bật
+side_panel.never = không dùng
+side_panel.result_folder = Thư mục lưu kết quả
+side_panel.browse = Chọn...
+side_panel.advanced = Nâng cao
+side_panel.test_case_file_yaml = File test case (YAML)
+side_panel.test_cases_their_steps_come = Danh sách TC và các bước lấy từ file này (--tc-file). Để trống: auto-test.yaml mặc định.
+side_panel.auto_test_yaml_default = auto-test.yaml (mặc định)
+side_panel.locked_now_default_auto_test = Tạm thời khóa: dùng auto-test.yaml mặc định
+side_panel.pick_test_case_file = Chọn file test case
+side_panel.default = Mặc định
+side_panel.back_default_auto_test_yaml = Dùng lại auto-test.yaml mặc định
+side_panel.tc_w_tc_sl = {w} TC_W + {sl} TC_SL
+side_panel.apps_empty_app_finds_device = App: để trống thì ứng dụng tự dò trên thiết bị.
+side_panel.apps_locked_default_apps_found = App đang khóa: dùng app mặc định / tự dò trên thiết bị.
+side_panel.used_by = {flag}\nDùng ở: {tcs}
+side_panel.default_2 = Mặc định: {default}
+side_panel.homescreen_guide_test_fullscreen = HomeScreen Guide\n(Test Fullscreen)
+side_panel.3rd_party_map_fake_navi = Map bên thứ 3\n(Fake Navi)
+side_panel.pick_apk_file = Chọn file APK
+side_panel.check_environment = Kiểm tra môi trường
+side_panel.only_checks_computer_device_changes = Chỉ kiểm tra máy tính + thiết bị, không thay đổi gì trên xe
+side_panel.run_tc = ▶ Chạy {n_selected} TC
+side_panel.test_case_file_cannot_read = File test case không đọc được (xem mục Nâng cao)
+side_panel.bash_script_missing = Thiếu bash hoặc script
+side_panel.pick_device_device_state = Chọn một thiết bị đang ở trạng thái 'device'
+side_panel.select_at_least_one_test = Chọn ít nhất một test case
+side_panel.run_selected_test_cases = Chạy các test case đã chọn
+side_panel.stopping = Đang dừng...
+side_panel.checking = Đang kiểm tra...
+side_panel.running = Đang chạy...
+side_panel.stop = ■ Dừng
+side_panel.stop_after_current_step_restore = Dừng sau bước hiện tại, trả lại gear/safety mode/dev mode
+side_panel.force_stop = Buộc dừng
+side_panel.kill_process_now_vehicle_state = Kết thúc ngay tiến trình (không trả lại trạng thái xe)
+side_panel.open_report_html = Mở report.html
+side_panel.open_result_folder = Mở thư mục kết quả
+
+# ---- style
+style.waiting = chờ
+style.running = đang chạy
+style.stopped = đã dừng
+
+# ---- tc_panel
+tc_panel.selected = {title} - đã chọn {n_sel}/{n}
+tc_panel.all = Tất cả
+tc_panel.none = Bỏ chọn
+tc_panel.failed_only = Chỉ TC lỗi
+tc_panel.select_fail_blocked_tcs_last = Chọn lại các TC FAIL/BLOCKED của lần chạy trước
+
+# ---- top_bar
+top_bar.components_missing_click_install = ⚠ Thiếu {missing} thành phần - bấm để cài
+top_bar.computer_components = Thành phần máy tính
+top_bar.check_install_bash_adb_python = Kiểm tra / tự cài bash, adb, Python... cho máy tính này
+top_bar.git_bash_not_found_install = Không tìm thấy Git Bash - cài Git for Windows (https://git-scm.com/download/win) rồi mở lại ứng dụng
+top_bar.bash_not_found = Không tìm thấy bash
+top_bar.language = Ngôn ngữ
+
+# ---- app (apps of "Advanced": name; the test cases that use it)
+app.map_pkg = Map / Navi
+app.map_pkg.used_by = hầu hết TC (app phía tài xế)
+app.app1 = App 1 (media)
+app.app1.used_by = TC bố cục, Window bar, full screen
+app.app1_close = App 1 (mở / đóng app)
+app.app1_close.used_by = W_1.0.28-31, 34-36, 41-44
+app.app2 = App 2 (radio)
+app.app2.used_by = W_1.0.28, 29, 32-36, 39-43, 46-48; SL_1.0.29, 30, 35, 38-43, 45, 50-52, 55-58
+app.landscape_app = App chỉ chạy ngang
+app.landscape_app.used_by = W_1.0.1, 12, 17, 18, 21, 24, 25, 32-36, 38, 46, 47; SL_1.0.15, 20, 27, 33-37, 46, 50, 51, 55-58
+app.camera = Camera
+app.camera.used_by = W_1.0.41-43, SL_1.0.38-43
+app.phone = Phone
+app.phone.used_by = SL_1.0.59
+app.vehicle_control = Vehicle control
+app.vehicle_control.used_by = SL_1.0.59
+app.bt_music = Bluetooth music
+app.bt_music.used_by = W_1.0.46
+app.call = Call
+app.call.used_by = W_1.0.46, W_1.0.47
+app.manual = Manual
+app.manual.used_by = W_1.0.46
+app.gleo = Gleo
+app.gleo.used_by = W_1.0.47
+
+# ---- language (language pickers: the name of this language; first-start question)
+language.name = Tiếng Việt
+language.title = Chọn ngôn ngữ
+language.hint = Ngôn ngữ của ứng dụng, đổi lại được ở góc trên bên phải.

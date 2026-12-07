@@ -45,17 +45,17 @@ pub struct Assets {
 pub fn prepare() -> Result<Assets, String> {
     let exe_dir = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf));
     let local = |name: &str| exe_dir.as_ref().map(|d| d.join(name)).filter(|p| p.is_file());
-    let read = |p: &Path| fs::read_to_string(p).map_err(|e| trf!("Không đọc được {}: {e}", "Could not read {}: {e}", p.display()));
+    let read = |p: &Path| fs::read_to_string(p).map_err(|e| trf!("assets.could_not_read", p = p.display(), e = e));
 
     let dir = std::env::temp_dir().join("autotest-gui");
-    fs::create_dir_all(&dir).map_err(|e| trf!("Không tạo được thư mục {}: {e}", "Could not create the folder {}: {e}", dir.display()))?;
+    fs::create_dir_all(&dir).map_err(|e| trf!("assets.could_not_create_folder", dir = dir.display(), e = e))?;
     // LF line endings are kept as embedded: bash on Windows (Git Bash) also needs them
     let (script, embedded) = match local(SCRIPT_NAME) {
         Some(p) => (p, false),
         None => {
             write_if_changed(&dir.join(SCRIPT_NAME), SCRIPT.as_bytes())?;
             let lib = dir.join("lib");
-            fs::create_dir_all(&lib).map_err(|e| trf!("Không tạo được thư mục {}: {e}", "Could not create the folder {}: {e}", lib.display()))?;
+            fs::create_dir_all(&lib).map_err(|e| trf!("assets.could_not_create_folder_2", lib = lib.display(), e = e))?;
             for (name, text) in LIB {
                 write_if_changed(&lib.join(name), text.as_bytes())?;
             }
@@ -87,19 +87,15 @@ fn write_if_changed(path: &Path, data: &[u8]) -> Result<(), String> {
     if fs::read(path).map(|old| old == data).unwrap_or(false) {
         return Ok(());
     }
-    fs::write(path, data).map_err(|e| trf!("Không ghi được {}: {e}", "Could not write {}: {e}", path.display()))
+    fs::write(path, data).map_err(|e| trf!("assets.could_not_write", path = path.display(), e = e))
 }
 
-/// Test case lists (W, SL) of a test case file picked by the user ("Nâng cao").
+/// Test case lists (W, SL) of a test case file picked by the user ("Advanced").
 pub fn read_tc_list(path: &Path) -> Result<(Vec<String>, Vec<String>), String> {
-    let text = fs::read_to_string(path).map_err(|e| trf!("Không đọc được {}: {e}", "Could not read {}: {e}", path.display()))?;
+    let text = fs::read_to_string(path).map_err(|e| trf!("assets.could_not_read_2", path = path.display(), e = e))?;
     let (w, sl) = (tc_list(&text, "W_"), tc_list(&text, "SL_"));
     if w.is_empty() && sl.is_empty() {
-        return Err(trf!(
-            "{} không có test case nào (cần các dòng '- id: TC_W_1.0.x' / '- id: TC_SL_1.0.x')",
-            "{} has no test case ('- id: TC_W_1.0.x' / '- id: TC_SL_1.0.x' lines)",
-            path.display()
-        ));
+        return Err(trf!("assets.has_no_test_case_id", path = path.display()));
     }
     Ok((w, sl))
 }

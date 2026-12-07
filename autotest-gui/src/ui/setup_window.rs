@@ -22,19 +22,19 @@ pub fn show(m: &Model, ctx: &egui::Context, out: &mut Vec<Msg>) {
             const NAME_W: f32 = 340.0;
             const COL_GAP: f32 = 24.0;
             ui.set_width(820.0_f32.min(ctx.screen_rect().width() - 100.0));
-            ui.label(bold(tr("Thành phần cần thiết trên máy tính này", "Components needed on this computer")).size(22.0));
+            ui.label(bold(tr("setup_window.components_needed_this_computer")).size(22.0));
             ui.add_space(18.0);
             if s.reqs.is_empty() {
                 ui.horizontal(|ui| {
                     ui.spinner();
-                    ui.label(tr("Đang kiểm tra máy tính...", "Checking the computer..."));
+                    ui.label(tr("setup_window.checking_computer"));
                 });
                 return;
             }
             if s.missing_required() == 0 {
-                ui.label(RichText::new(tr("✓ Máy tính đã có đủ thành phần để chạy test.", "✓ This computer has everything needed to run the tests.")).color(Status::Pass.color()).strong());
+                ui.label(RichText::new(tr("setup_window.this_computer_has_everything_needed")).color(Status::Pass.color()).strong());
                 if s.reqs.iter().any(|r| !r.ok) {
-                    ui.label(RichText::new(tr("Thành phần không bắt buộc: tick vào ô \"cài\" nếu muốn cài.", "Optional components: tick \"install\" to install them.")).small());
+                    ui.label(RichText::new(tr("setup_window.optional_components_tick_install_install")).small());
                 }
                 ui.add_space(14.0);
             }
@@ -46,9 +46,9 @@ pub fn show(m: &Model, ctx: &egui::Context, out: &mut Vec<Msg>) {
                     ui.spacing_mut().item_spacing.x = COL_GAP;
                     ui.vertical(|ui| {
                         ui.set_width(NAME_W);
-                        ui.label(bold(tr("Thành phần", "Component")));
+                        ui.label(bold(tr("setup_window.component")));
                     });
-                    ui.label(bold(tr("Trạng thái", "Status")));
+                    ui.label(bold(tr("setup_window.status")));
                 });
             });
             for (i, r) in s.reqs.iter().enumerate() {
@@ -62,7 +62,7 @@ pub fn show(m: &Model, ctx: &egui::Context, out: &mut Vec<Msg>) {
                             if r.tool.required() {
                                 ui.label(bold(r.tool.name()));
                             } else {
-                                ui.label(bold(format!("{} {}", r.tool.name(), tr("(không bắt buộc)", "(optional)"))));
+                                ui.label(bold(format!("{} {}", r.tool.name(), tr("setup_window.optional"))));
                             }
                             ui.label(RichText::new(r.tool.purpose()).small());
                         });
@@ -70,17 +70,17 @@ pub fn show(m: &Model, ctx: &egui::Context, out: &mut Vec<Msg>) {
                             ui.set_width(ui.available_width());
                             let manual = |ui: &mut egui::Ui| {
                                 // the app cannot install it on this computer: say how to do it by hand
-                                ui.add(egui::Label::new(RichText::new(trf!("cài tay: {}", "install by hand: {}", r.manual)).small().color(Status::Blocked.color())).wrap());
+                                ui.add(egui::Label::new(RichText::new(trf!("setup_window.install_by_hand", manual = r.manual)).small().color(Status::Blocked.color())).wrap());
                             };
                             if r.ok {
                                 ui.add(egui::Label::new(RichText::new(format!("✓ {}", r.found)).color(Status::Pass.color())).wrap());
                             } else if !r.tool.required() {
                                 // optional: never blocks the app, installed only when ticked
                                 ui.horizontal(|ui| {
-                                    ui.label(RichText::new(tr("chưa có - bỏ qua được", "not installed - can be skipped")).color(Status::Blocked.color()).strong());
+                                    ui.label(RichText::new(tr("setup_window.not_installed_can_skipped")).color(Status::Blocked.color()).strong());
                                     if r.installable() {
                                         let mut on = s.selected.contains(&r.tool);
-                                        if ui.add_enabled(!s.busy, egui::Checkbox::new(&mut on, tr("cài", "install"))).changed() {
+                                        if ui.add_enabled(!s.busy, egui::Checkbox::new(&mut on, tr("setup_window.install"))).changed() {
                                             out.push(Msg::ToggleSetupTool(r.tool));
                                         }
                                     }
@@ -89,7 +89,7 @@ pub fn show(m: &Model, ctx: &egui::Context, out: &mut Vec<Msg>) {
                                     manual(ui);
                                 }
                             } else {
-                                ui.label(RichText::new(tr("thiếu", "missing")).color(Status::Fail.color()).strong());
+                                ui.label(RichText::new(tr("setup_window.missing")).color(Status::Fail.color()).strong());
                                 if !r.installable() {
                                     manual(ui);
                                 }
@@ -102,19 +102,19 @@ pub fn show(m: &Model, ctx: &egui::Context, out: &mut Vec<Msg>) {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 12.0;
                 let n = s.selected.len();
-                if dialog_button(ui, &trf!("Cài đặt ({n})", "Install ({n})"), true, n > 0 && !s.busy).clicked() {
+                if dialog_button(ui, &trf!("setup_window.install_2", n = n), true, n > 0 && !s.busy).clicked() {
                     out.push(Msg::InstallSetup);
                 }
                 if blocking {
-                    if dialog_button(ui, tr("Thoát ứng dụng", "Quit app"), false, !s.busy).clicked() {
+                    if dialog_button(ui, tr("setup_window.quit_app"), false, !s.busy).clicked() {
                         out.push(Msg::Quit);
                     }
-                } else if dialog_button(ui, tr("Đóng", "Close"), false, !s.busy).clicked() {
+                } else if dialog_button(ui, tr("setup_window.close"), false, !s.busy).clicked() {
                     out.push(Msg::CloseSetup);
                 }
                 if s.busy {
                     ui.spinner();
-                    ui.label(tr("Đang cài... (đừng đóng ứng dụng)", "Installing... (don't close the app)"));
+                    ui.label(tr("setup_window.installing_don_t_close_app"));
                 }
             });
             if !s.log.is_empty() {

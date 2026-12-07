@@ -13,19 +13,19 @@ pub fn show(m: &Model, ui: &mut egui::Ui, out: &mut Vec<Msg>) {
     ui.allocate_ui_with_layout(bar, egui::Layout::left_to_right(egui::Align::Center), |ui| {
         ui.set_min_height(bar.y);
         ui.spacing_mut().item_spacing.x = 12.0;
-        ui.label(bold("Log"));
+        ui.label(bold(tr("log_panel.log")));
         let mut auto_scroll = m.run.auto_scroll;
-        if ui.checkbox(&mut auto_scroll, regular(tr("Tự cuộn", "Auto-scroll"))).changed() {
+        if ui.checkbox(&mut auto_scroll, regular(tr("log_panel.auto_scroll"))).changed() {
             out.push(Msg::SetAutoScroll(auto_scroll));
         }
         let mut only_problems = m.run.only_problems;
-        if ui.checkbox(&mut only_problems, regular(tr("Chỉ lỗi / cảnh báo", "Errors / warnings only"))).changed() {
+        if ui.checkbox(&mut only_problems, regular(tr("log_panel.errors_warnings_only"))).changed() {
             out.push(Msg::SetOnlyProblems(only_problems));
         }
-        if ui.button(tr("Sao chép", "Copy")).clicked() {
+        if ui.button(tr("log_panel.copy")).clicked() {
             out.push(Msg::CopyLog);
         }
-        if ui.add_enabled(!m.running(), egui::Button::new(tr("Xóa", "Clear"))).clicked() {
+        if ui.add_enabled(!m.running(), egui::Button::new(tr("log_panel.clear"))).clicked() {
             out.push(Msg::ClearLog);
         }
     });

@@ -80,12 +80,12 @@ impl Services {
             Effect::SaveLanguage(lang) => i18n::save(lang),
             Effect::RunScript { bash, script, args, cwd, stop_file } => {
                 if let Err(e) = fs::create_dir_all(&cwd) {
-                    return vec![Msg::ScriptFailed(trf!("[LỖI] Không tạo được thư mục kết quả {}: {e}", "[ERROR] Could not create the result folder {}: {e}", cwd.display()))];
+                    return vec![Msg::ScriptFailed(trf!("services.error_could_not_create_result", cwd = cwd.display(), e = e))];
                 }
                 let _ = fs::remove_file(&stop_file);
                 match runner::spawn(&bash, &script, &args, &cwd, &self.ctx) {
                     Ok((child, lines)) => self.job = Some(Job { child, stop_file, lines: Some(lines), exit: None }),
-                    Err(e) => return vec![Msg::ScriptFailed(trf!("[LỖI] Không chạy được bash ({}): {e}", "[ERROR] Could not run bash ({}): {e}", bash.display()))],
+                    Err(e) => return vec![Msg::ScriptFailed(trf!("services.error_could_not_run_bash", bash = bash.display(), e = e))],
                 }
             }
             Effect::StopScript => {

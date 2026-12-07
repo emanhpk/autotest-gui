@@ -51,7 +51,7 @@ fn install_git_windows(tx: &Sender<SetupMsg>) -> Result<(), String> {
         .skip(1)
         .filter_map(|s| s.split('"').nth(1))
         .find(|u| u.ends_with("-64-bit.exe") && !u.contains("Portable"))
-        .ok_or(tr("không tìm thấy bộ cài Git 64-bit", "64-bit Git installer not found"))?
+        .ok_or(tr("setup_windows.64_bit_git_installer_not"))?
         .to_owned();
     let exe = data_dir().join("downloads").join("git-installer.exe");
     download(&url, &exe, tx)?;

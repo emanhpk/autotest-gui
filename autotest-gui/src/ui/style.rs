@@ -17,13 +17,13 @@ impl Status {
     pub fn label(self) -> &'static str {
         match self {
             Status::Idle => "",
-            Status::Pending => tr("chờ", "waiting"),
-            Status::Running => tr("đang chạy", "running"),
+            Status::Pending => tr("style.waiting"),
+            Status::Running => tr("style.running"),
             Status::Pass => "PASS",
             Status::Fail => "FAIL",
             Status::Blocked => "BLOCKED",
             Status::NotApplicable => "N/A",
-            Status::Stopped => tr("đã dừng", "stopped"),
+            Status::Stopped => tr("style.stopped"),
         }
     }
     pub fn color(self) -> Color32 {

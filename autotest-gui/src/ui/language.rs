@@ -3,17 +3,19 @@
 use eframe::egui::{self, Color32};
 
 use super::style::bold;
-use crate::i18n::Lang;
+use crate::i18n::{tr_in, Lang};
 use crate::msg::Msg;
 
 pub fn show(ctx: &egui::Context, out: &mut Vec<Msg>) {
     let frame = egui::Frame::popup(&ctx.style()).inner_margin(egui::Margin::same(28)).corner_radius(10);
     egui::Modal::new(egui::Id::new("language_modal")).frame(frame).backdrop_color(Color32::from_black_alpha(200)).show(ctx, |ui| {
         ui.set_width(520.0_f32.min(ctx.screen_rect().width() - 100.0));
-        ui.label(bold("Chọn ngôn ngữ / Choose language").size(22.0));
+        let title: Vec<&str> = Lang::ALL.iter().map(|&l| tr_in(l, "language.title")).collect();
+        ui.label(bold(title.join(" / ")).size(22.0));
         ui.add_space(10.0);
-        ui.label("Ngôn ngữ của ứng dụng, đổi lại được ở góc trên bên phải.");
-        ui.label("The app's language, can be changed later in the top-right corner.");
+        for lang in Lang::ALL {
+            ui.label(tr_in(lang, "language.hint"));
+        }
         ui.add_space(24.0);
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 12.0;

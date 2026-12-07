@@ -26,16 +26,16 @@ pub(super) fn install_tool(t: Tool, tx: &Sender<SetupMsg>) -> Result<(), String>
 
 fn install_python_macos(tx: &Sender<SetupMsg>) -> Result<(), String> {
     let _ = run(command("xcode-select").arg("--install"), tx);
-    let _ = tx.send(SetupMsg::Log(tr("Đang chờ cài Command Line Tools (bấm 'Cài đặt' trong hộp thoại của macOS)...", "Waiting for the Command Line Tools install (click 'Install' in the macOS dialog)...").into()));
+    let _ = tx.send(SetupMsg::Log(tr("setup_macos.waiting_command_line_tools_install").into()));
     for i in 0..360 {
         // up to 30 minutes
         if command("xcode-select").arg("-p").stdin(Stdio::null()).output().is_ok_and(|o| o.status.success()) && find_python().is_some() {
             return Ok(());
         }
         if i % 12 == 11 {
-            let _ = tx.send(SetupMsg::Log(trf!("  vẫn đang chờ ({} phút)...", "  still waiting ({} min)...", (i + 1) / 12)));
+            let _ = tx.send(SetupMsg::Log(trf!("setup_macos.still_waiting_min", value = (i + 1) / 12)));
         }
         std::thread::sleep(std::time::Duration::from_secs(5));
     }
-    Err(tr("hết thời gian chờ Command Line Tools", "timed out waiting for the Command Line Tools").into())
+    Err(tr("setup_macos.timed_out_waiting_command_line").into())
 }

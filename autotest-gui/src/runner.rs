@@ -144,7 +144,7 @@ pub fn adb_devices() -> Result<Vec<Device>, String> {
         .args(["devices", "-l"])
         .stdin(Stdio::null())
         .output()
-        .map_err(|e| trf!("không chạy được adb ({e}) - cài Android Platform-Tools và thêm vào PATH", "could not run adb ({e}) - install Android Platform-Tools and add it to PATH"))?;
+        .map_err(|e| trf!("runner.could_not_run_adb_install", e = e))?;
     let text = String::from_utf8_lossy(&out.stdout);
     Ok(text
         .lines()

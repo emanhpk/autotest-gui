@@ -134,7 +134,7 @@ pub fn update(m: &mut Model, msg: Msg) -> Vec<Effect> {
                     run.stopping = true;
                     fx.push(Effect::StopScript);
                     m.run.push_line(
-                        tr("[GUI] Đang dừng: script trả lại trạng thái xe sau bước hiện tại...", "[GUI] Stopping: the script restores the vehicle state after the current step...").into(),
+                        tr("update.gui_stopping_script_restores_vehicle").into(),
                     );
                 }
             }
@@ -142,7 +142,7 @@ pub fn update(m: &mut Model, msg: Msg) -> Vec<Effect> {
         Msg::ForceStop => {
             if m.running() {
                 fx.push(Effect::KillScript);
-                m.run.push_line(tr("[GUI] Đã buộc dừng tiến trình (trạng thái xe có thể chưa được trả lại)", "[GUI] Process killed (the vehicle state may not have been restored)").into());
+                m.run.push_line(tr("update.gui_process_killed_vehicle_state").into());
             }
         }
         Msg::ScriptLine(line) => match events::parse(&line) {
@@ -361,16 +361,12 @@ fn handle_event(m: &mut Model, ev: Event) {
         }
         Event::ResultDir { path } => m.run.result_dir = Some(cwd.join(path)),
         Event::RunResult { status, pass, fail, blocked, na, .. } => {
-            let text = trf!(
-                "Kết quả: {}   PASS={pass} FAIL={fail} BLOCKED={blocked} N/A={na}",
-                "Result: {}   PASS={pass} FAIL={fail} BLOCKED={blocked} N/A={na}",
-                status.as_str()
-            );
+            let text = trf!("update.result_pass_fail_blocked_n", status = status.as_str(), pass = pass, fail = fail, blocked = blocked, na = na);
             m.run.result = Some((text, Status::from_verdict(status)));
         }
         Event::EnvSummary { errors, warnings } => {
             let tone = if errors == 0 { Status::Pass } else { Status::Fail };
-            let text = trf!("Kiểm tra môi trường: {errors} lỗi, {warnings} cảnh báo", "Environment check: {errors} errors, {warnings} warnings");
+            let text = trf!("update.environment_check_errors_warnings", errors = errors, warnings = warnings);
             m.run.result = Some((text, tone));
         }
         Event::Image { .. } => {}
@@ -392,22 +388,22 @@ fn finish(m: &mut Model, code: Option<i32>) {
     }
     reset_pending(m);
     let (text, tone) = match (run.check_only, code) {
-        (_, Some(130)) => (tr("Đã dừng theo yêu cầu - trạng thái xe đã được trả lại", "Stopped on request - the vehicle state was restored").to_owned(), Status::Stopped),
-        (_, None) => (tr("Tiến trình bị buộc dừng", "The process was killed").to_owned(), Status::Blocked),
-        (true, Some(0)) => (tr("Môi trường đạt: có thể chạy test", "Environment OK: ready to run tests").to_owned(), Status::Pass),
-        (true, Some(_)) => (tr("Môi trường chưa đạt: sửa các dòng [LỖI] trong log", "Environment not ready: fix the [LỖI] (error) lines in the log").to_owned(), Status::Fail),
-        (false, Some(2)) => (tr("Tham số không hợp lệ (xem log)", "Invalid arguments (see the log)").to_owned(), Status::Fail),
-        (false, Some(3)) => (tr("Không đọc được bố cục HomeScreen (xem log)", "Could not read the HomeScreen layout (see the log)").to_owned(), Status::Fail),
-        (false, Some(4)) => (tr("Môi trường chưa đạt: sửa các dòng [LỖI] trong log rồi chạy lại", "Environment not ready: fix the [LỖI] (error) lines in the log and run again").to_owned(), Status::Fail),
+        (_, Some(130)) => (tr("update.stopped_request_vehicle_state_was").to_owned(), Status::Stopped),
+        (_, None) => (tr("update.process_was_killed").to_owned(), Status::Blocked),
+        (true, Some(0)) => (tr("update.environment_ok_ready_run_tests").to_owned(), Status::Pass),
+        (true, Some(_)) => (tr("update.environment_not_ready_fix_l").to_owned(), Status::Fail),
+        (false, Some(2)) => (tr("update.invalid_arguments_see_log").to_owned(), Status::Fail),
+        (false, Some(3)) => (tr("update.could_not_read_homescreen_layout").to_owned(), Status::Fail),
+        (false, Some(4)) => (tr("update.environment_not_ready_fix_l_2").to_owned(), Status::Fail),
         (false, Some(c)) => match m.run.result.take() {
             Some(r) => r,
-            None => (trf!("Script kết thúc với mã {c}", "The script exited with code {c}"), if c == 0 { Status::Pass } else { Status::Fail }),
+            None => (trf!("update.script_exited_with_code", c = c), if c == 0 { Status::Pass } else { Status::Fail }),
         },
     };
     // keep the script's own summary line (RESULT / environment counts) next to the outcome
     let detail = m.run.result.take().map(|(t, _)| format!("\n{t}")).unwrap_or_default();
     m.run.result = Some((format!("{text}{detail}"), tone));
-    m.run.push_line(trf!("[GUI] Kết thúc (mã thoát {})", "[GUI] Finished (exit code {})", code.map(|c| c.to_string()).unwrap_or_else(|| "-".into())));
+    m.run.push_line(trf!("update.gui_finished_exit_code", code = code.map(|c| c.to_string()).unwrap_or_else(|| "-".into())));
 }
 
 #[cfg(test)]

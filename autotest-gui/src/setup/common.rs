@@ -13,7 +13,7 @@ use crate::runner::{command, which};
 /// Run a program, streaming its output to the log; Ok when it exits with 0.
 pub(super) fn run(cmd: &mut Command, tx: &Sender<SetupMsg>) -> Result<(), String> {
     let _ = tx.send(SetupMsg::Log(format!("$ {cmd:?}")));
-    let mut child = cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| trf!("không chạy được: {e}", "could not run: {e}"))?;
+    let mut child = cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| trf!("setup_common.could_not_run", e = e))?;
     let err_thread = child.stderr.take().map(|err| {
         let tx = tx.clone();
         std::thread::spawn(move || {
@@ -34,7 +34,7 @@ pub(super) fn run(cmd: &mut Command, tx: &Sender<SetupMsg>) -> Result<(), String
     if status.success() {
         Ok(())
     } else {
-        Err(trf!("kết thúc với mã {}", "exited with code {}", status.code().map(|c| c.to_string()).unwrap_or_else(|| "-".into())))
+        Err(trf!("setup_common.exited_with_code", status = status.code().map(|c| c.to_string()).unwrap_or_else(|| "-".into())))
     }
 }
 
@@ -42,7 +42,7 @@ pub(super) fn download(url: &str, dest: &Path, tx: &Sender<SetupMsg>) -> Result<
     if let Some(parent) = dest.parent() {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
-    let _ = tx.send(SetupMsg::Log(trf!("Tải {url}", "Downloading {url}")));
+    let _ = tx.send(SetupMsg::Log(trf!("setup_common.downloading", url = url)));
     if which("curl").is_some() {
         return run(command("curl").args(["-fsSL", "--retry", "2", "-o"]).arg(dest).arg(url), tx);
     }
@@ -50,7 +50,7 @@ pub(super) fn download(url: &str, dest: &Path, tx: &Sender<SetupMsg>) -> Result<
         let ps = format!("$ProgressPreference='SilentlyContinue'; Invoke-WebRequest -UseBasicParsing -Uri '{url}' -OutFile '{}'", dest.display());
         return run(command("powershell").args(["-NoProfile", "-Command", &ps]), tx);
     }
-    Err(tr("không có curl để tải file", "no curl to download the file").into())
+    Err(tr("setup_common.no_curl_download_file").into())
 }
 
 pub(super) fn unzip(zip: &Path, into: &Path, tx: &Sender<SetupMsg>) -> Result<(), String> {
@@ -62,7 +62,7 @@ pub(super) fn unzip(zip: &Path, into: &Path, tx: &Sender<SetupMsg>) -> Result<()
         if let Some((py, _)) = find_python() {
             return run(command(py).args(["-m", "zipfile", "-e"]).arg(zip).arg(into), tx);
         }
-        return Err(tr("không có unzip để giải nén", "no unzip to extract the archive").into());
+        return Err(tr("setup_common.no_unzip_extract_archive").into());
     }
     // Windows 10+ and macOS ship bsdtar, which reads zip files
     run(command("tar").arg("-xf").arg(zip).arg("-C").arg(into), tx)
@@ -91,7 +91,7 @@ pub(super) fn install_platform_tools(tx: &Sender<SetupMsg>) -> Result<(), String
 }
 
 pub(super) fn install_pillow_pip(tx: &Sender<SetupMsg>) -> Result<(), String> {
-    let (py, _) = find_python().ok_or(tr("chưa có Python", "Python is missing"))?;
+    let (py, _) = find_python().ok_or(tr("setup_common.python_missing"))?;
     let pip = ["-m", "pip", "install", "--user", "--disable-pip-version-check", "pillow"];
     run(command(&py).args(pip), tx).or_else(|e| {
         // Debian / Ubuntu Python (PEP 668) refuses pip unless told; --user keeps it out of the system's packages
@@ -127,7 +127,7 @@ pub(super) fn install_ffmpeg_static(tx: &Sender<SetupMsg>) -> Result<(), String>
             untar(&archive, &tmp, tx)?;
         }
         let exe = if cfg!(windows) { "ffmpeg.exe" } else { "ffmpeg" };
-        let found = find_file(&tmp, exe).ok_or(tr("không thấy ffmpeg trong file tải về", "no ffmpeg in the downloaded file"))?;
+        let found = find_file(&tmp, exe).ok_or(tr("setup_common.no_ffmpeg_downloaded_file"))?;
         let _ = std::fs::remove_dir_all(ffmpeg_dir());
         std::fs::create_dir_all(ffmpeg_dir()).map_err(|e| e.to_string())?;
         std::fs::rename(&found, ffmpeg_dir().join(exe)).map_err(|e| e.to_string())?;
@@ -150,7 +150,7 @@ pub(super) fn untar(archive: &Path, into: &Path, tx: &Sender<SetupMsg>) -> Resul
     if run(command("tar").arg("-xf").arg(archive).arg("-C").arg(into), tx).is_ok() {
         return Ok(());
     }
-    let (py, _) = find_python().ok_or(tr("không có tar / Python để giải nén", "no tar / Python to extract the archive"))?;
+    let (py, _) = find_python().ok_or(tr("setup_common.no_tar_python_extract_archive"))?;
     run(command(py).args(["-I", "-c", "import sys, tarfile; tarfile.open(sys.argv[1]).extractall(sys.argv[2])"]).arg(archive).arg(into), tx)
 }
 
