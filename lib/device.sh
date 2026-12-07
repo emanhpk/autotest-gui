@@ -126,4 +126,5 @@ load_device_model() {
   read -r S2_L S2_T S2_R S2_B <<<"$(frame "$HOME_PKG/$HOME_PKG.HomeActivity")"
   TOL=$(( DENS * 20 / 160 ))    # 20dp tolerance
   BARW=$(( DENS * 30 / 160 ))   # max Window bar width (30dp on CW, 16..20dp on CSL)
+  EDGE=$(( DENS * 2 / 160 )); [ "$EDGE" -lt 2 ] && EDGE=2   # 2dp: a full screen window matches its area to the pixel
 }

@@ -23,8 +23,8 @@ checks.before_after = {app} before: {before}, after: {after}
 checks.same_layout = Left full screen, the apps are back where they were before full screen
 checks.guide_not_shown = Guide is not shown
 checks.fullscreen_expected = HomeScreen reports fullscreen={fs}, expected {want}
-checks.guide_not_s2 = Guide x={gl}..{gr}, expected to cover the app area S2 {l}..{r}
-checks.guide_not_s1s2 = Guide x={gl}..{gr} does not cover S1+S2 (S2={l}..{r}, display 0..{w})
+checks.guide_not_s2 = Guide x={gl}..{gr} y={gt}..{gb} does not match the app area S2 x={l}..{r} y={t}..{b} (missing compared with S2: left {dl}px, right {dr}px, top {dt}px, bottom {db}px)
+checks.guide_not_s1s2 = Guide x={gl}..{gr} y={gt}..{gb} does not cover S1+S2 (S2={l}..{r}, display 0..{w})
 checks.popup_shown = The safety mode confirmation popup is shown (Full Screen Mode)
 checks.popup_missing = No safety mode popup
 

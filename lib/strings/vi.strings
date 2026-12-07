@@ -23,8 +23,8 @@ checks.before_after = {app} trước: {before}, sau: {after}
 checks.same_layout = Thoát full screen, các app về đúng vị trí như trước khi vào full screen
 checks.guide_not_shown = Guide không hiển thị
 checks.fullscreen_expected = HomeScreen báo fullscreen={fs}, mong đợi {want}
-checks.guide_not_s2 = Guide x={gl}..{gr}, mong đợi phủ vùng S2 {l}..{r}
-checks.guide_not_s1s2 = Guide x={gl}..{gr} không phủ S1+S2 (S2={l}..{r}, display 0..{w})
+checks.guide_not_s2 = Guide x={gl}..{gr} y={gt}..{gb} không khớp vùng S2 x={l}..{r} y={t}..{b} (thiếu so với S2: trái {dl}px, phải {dr}px, trên {dt}px, dưới {db}px)
+checks.guide_not_s1s2 = Guide x={gl}..{gr} y={gt}..{gb} không phủ S1+S2 (S2={l}..{r}, display 0..{w})
 checks.popup_shown = Hiện popup xác nhận safety mode (Full Screen Mode)
 checks.popup_missing = Không thấy popup safety mode
 

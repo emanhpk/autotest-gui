@@ -156,6 +156,22 @@ done
 check "--restore removes the saved setting" test ! -f "$TMP/r.stop.screen"
 check "--restore only talks to the given device" bash -c '! grep -v -- "^-s FAKE " "$1" | grep -q .' _ "$TMP/adb.calls"
 
+# ---- full screen check (expect_full in lib/checks.sh) on a 3840x850 display, app area S2 x 1210..3680 y 0..850
+full() {   # <S2|S1S2> <Guide frame "l t r b">: the recorded status and message
+  ( . "$ROOT/lib/core.sh"; . "$ROOT/lib/checks.sh"; load_strings "$ROOT/lib/strings/en.strings"
+    S2_L=1210 S2_R=3680 S2_T=0 S2_B=850 DISP_W=3840 DISP_H=850 TOL=20 BARW=30 EDGE=2 GUIDE_PKG=g
+    FS=$1 F=$2
+    shot_and_snap() { :; }; hs_drop() { :; }; check_reported() { :; }; log() { :; }
+    frame() { echo "$F"; }; fullscreen_status() { echo "$FS"; }; record() { echo "$2 $3"; }
+    expect_full Step1 "$1" )
+}
+eq "full S2: exact frame" "$(full S2 "1210 0 3680 850")" "PASS Guide full S2 (x=1210..3680, y=0..850)"
+eq "full S2: 1px off is fine" "$(full S2 "1211 0 3679 850" | cut -d' ' -f1)" PASS
+check "full S2: 20px cut on the right fails" grep -q "^FAIL .*right 20px" <<<"$(full S2 "1210 0 3660 850")"
+check "full S2: 10px cut at the bottom fails" grep -q "^FAIL .*bottom 10px" <<<"$(full S2 "1210 0 3680 840")"
+eq "full S1+S2: whole display" "$(full S1S2 "0 0 3840 850" | cut -d' ' -f1)" PASS
+check "full S1+S2: cut inside S2 fails" grep -q "^FAIL .*does not cover S1+S2" <<<"$(full S1S2 "0 0 3660 850")"
+
 # ---- waiting and HomeScreen reads (lib/device.sh) with a fake adb
 dev_env() {   # <body>: lib/device.sh with sh_ answering from $TMP/sf_* (screen) and a fixed HomeScreen state
   bash -c '

@@ -85,14 +85,18 @@ _expect_full() {
   [ -z "$g" ] && { record "$step" FAIL "$(msg checks.guide_not_shown)"; return; }
   read -r gl gt gr gb <<<"$g"
   [ "$fs" = "$want" ] || why+=("$(msg checks.fullscreen_expected fs "$fs" want "$want")")
+  # what is missing on each side compared with the app area S2 (> 0: cut off, < 0: beyond S2)
+  local dl=$((gl-S2_L)) dr=$((S2_R-gr)) dt=$((gt-S2_T)) db=$((S2_B-gb))
   if [ "$want" = S2 ]; then
-    # whole app area (minus at most a Window bar strip)
-    { near "$gl" "$S2_L" $((TOL+BARW)) && near "$gr" "$S2_R" $((TOL+BARW)); } \
-      || why+=("$(msg checks.guide_not_s2 gl "$gl" gr "$gr" l "$S2_L" r "$S2_R")")
+    # exactly the app area S2: a full screen window matches it to the pixel, so EDGE (2dp) and not TOL
+    { near "$dl" 0 "$EDGE" && near "$dr" 0 "$EDGE" && near "$dt" 0 "$EDGE" && near "$db" 0 "$EDGE"; } \
+      || why+=("$(msg checks.guide_not_s2 gl "$gl" gr "$gr" gt "$gt" gb "$gb" l "$S2_L" r "$S2_R" t "$S2_T" b "$S2_B" \
+                  dl "$dl" dr "$dr" dt "$dt" db "$db")")
   else
-    # S1+S2: covers the app area and extends over S1 (whole display outside North America)
-    { { [ "$gl" -le $((S2_L-TOL)) ] || [ "$gr" -ge $((S2_R+TOL)) ]; } && [ "$gl" -le $((S2_L+TOL)) ] && [ "$gr" -ge $((S2_R-TOL)) ]; } \
-      || why+=("$(msg checks.guide_not_s1s2 gl "$gl" gr "$gr" l "$S2_L" r "$S2_R" w "$DISP_W")")
+    # S1+S2: the whole app area (nothing cut off, EDGE) and beyond it over S1 (whole display outside North America)
+    { { [ "$gl" -le $((S2_L-TOL)) ] || [ "$gr" -ge $((S2_R+TOL)) ]; } && [ "$dl" -le "$EDGE" ] && [ "$dr" -le "$EDGE" ] \
+        && [ "$dt" -le "$EDGE" ] && [ "$db" -le "$EDGE" ]; } \
+      || why+=("$(msg checks.guide_not_s1s2 gl "$gl" gr "$gr" gt "$gt" gb "$gb" l "$S2_L" r "$S2_R" w "$DISP_W")")
   fi
   if [ ${#why[@]} -eq 0 ]; then record "$step" PASS "Guide full $want (x=$gl..$gr, y=$gt..$gb)"
   else record "$step" FAIL "$(join_why "${why[@]}")"; fi
