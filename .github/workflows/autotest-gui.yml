@@ -11,10 +11,30 @@ on:
       - "autotest-gui/**"
       - "auto-test.sh"
       - "auto-test.yaml"
+      - "lib/**"
+      - "tests/**"
       - "*.apk"
       - ".github/workflows/autotest-gui.yml"
 
 jobs:
+  # auto-test.sh without a device: syntax, test case loader, --events JSON, applicability rules.
+  # macOS runs it with the system bash 3.2, the oldest bash the script supports.
+  script-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use the system bash 3.2 (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p "$RUNNER_TEMP/bash32" && ln -sf /bin/bash "$RUNNER_TEMP/bash32/bash"
+          echo "$RUNNER_TEMP/bash32" >> "$GITHUB_PATH"
+      - run: bash --version | head -1
+      - run: bash tests/script-tests.sh
+
   build:
     strategy:
       fail-fast: false

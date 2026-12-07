@@ -1,7 +1,8 @@
-//! Test files shipped with the app: auto-test.sh, the test case file auto-test.yaml and the two APKs are embedded in
-//! the binary and written to a working folder at start-up, so the app is a single file. A copy of auto-test.sh or
-//! auto-test.yaml placed next to the executable takes precedence (lets testers update the script / test cases without
-//! rebuilding the app); the test case list shown in the app comes from the YAML that is used.
+//! Test files shipped with the app: auto-test.sh with its library (lib/), the test case file auto-test.yaml and the
+//! two APKs are embedded in the binary and written to a working folder at start-up, so the app is a single file. A
+//! copy of auto-test.sh (with its lib/ folder) or auto-test.yaml placed next to the executable takes precedence (lets
+//! testers update the script / test cases without rebuilding the app); the test case list shown in the app comes from
+//! the YAML that is used.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -10,6 +11,20 @@ use crate::i18n::trf;
 
 const SCRIPT: &str = include_str!("../../auto-test.sh");
 const TC_FILE: &str = include_str!("../../auto-test.yaml");
+/// auto-test.sh's library: every file it sources / runs from lib/ (checked by the test below)
+const LIB: &[(&str, &str)] = &[
+    ("core.sh", include_str!("../../lib/core.sh")),
+    ("device.sh", include_str!("../../lib/device.sh")),
+    ("gestures.sh", include_str!("../../lib/gestures.sh")),
+    ("record.sh", include_str!("../../lib/record.sh")),
+    ("results.sh", include_str!("../../lib/results.sh")),
+    ("checks.sh", include_str!("../../lib/checks.sh")),
+    ("state.sh", include_str!("../../lib/state.sh")),
+    ("tc_helpers.sh", include_str!("../../lib/tc_helpers.sh")),
+    ("rules.sh", include_str!("../../lib/rules.sh")),
+    ("environment.sh", include_str!("../../lib/environment.sh")),
+    ("tc_loader.py", include_str!("../../lib/tc_loader.py")),
+];
 const GUIDE_APK: &[u8] = include_bytes!("../../TestFullscreen.apk");
 const MAP_APK: &[u8] = include_bytes!("../../FakeMap.apk");
 
@@ -39,6 +54,11 @@ pub fn prepare() -> Result<Assets, String> {
         Some(p) => (p, false),
         None => {
             write_if_changed(&dir.join(SCRIPT_NAME), SCRIPT.as_bytes())?;
+            let lib = dir.join("lib");
+            fs::create_dir_all(&lib).map_err(|e| trf!("Không tạo được thư mục {}: {e}", "Could not create the folder {}: {e}", lib.display()))?;
+            for (name, text) in LIB {
+                write_if_changed(&lib.join(name), text.as_bytes())?;
+            }
             write_if_changed(&dir.join("TestFullscreen.apk"), GUIDE_APK)?;
             write_if_changed(&dir.join("FakeMap.apk"), MAP_APK)?;
             let script = dir.join(SCRIPT_NAME);
@@ -114,6 +134,27 @@ mod tests {
         let y = "test_cases:\n  - id: TC_W_1.0.10\n    arg: W_1.0.10\n  - id: 'TC_W_1.0.2'  # note\n  - id: TC_SL_1.0.13\n";
         assert_eq!(tc_list(y, "W_"), vec!["W_1.0.2", "W_1.0.10"]);
         assert_eq!(tc_list(y, "SL_"), vec!["SL_1.0.13"]);
+    }
+
+    #[test]
+    fn every_library_file_is_embedded() {
+        // the files auto-test.sh sources ("for lib in core device ...; do") and the YAML loader it runs
+        let line = SCRIPT.lines().find(|l| l.starts_with("for lib in ")).expect("library loop in auto-test.sh");
+        let mut wanted: Vec<String> = line["for lib in ".len()..].split(';').next().unwrap().split_whitespace().map(|n| format!("{n}.sh")).collect();
+        assert!(SCRIPT.contains("lib/tc_loader.py"));
+        wanted.push("tc_loader.py".into());
+        let embedded: Vec<String> = LIB.iter().map(|(n, _)| n.to_string()).collect();
+        assert_eq!(embedded, wanted);
+        // and nothing in lib/ is left out
+        let mut on_disk: Vec<String> = fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../lib"))
+            .unwrap()
+            .filter_map(|e| e.ok()?.file_name().into_string().ok())
+            .filter(|n| n.ends_with(".sh") || n.ends_with(".py"))
+            .collect();
+        on_disk.sort();
+        let mut sorted = embedded.clone();
+        sorted.sort();
+        assert_eq!(sorted, on_disk);
     }
 
     #[test]

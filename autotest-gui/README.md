@@ -2,13 +2,15 @@
 
 A desktop app (egui) that runs `auto-test.sh` on **Linux, macOS and Windows** instead of the command line.
 
-- The test logic is still `auto-test.sh`; the test cases (list, order, steps) live in `auto-test.yaml`. The app
-  embeds the script + `auto-test.yaml` + `TestFullscreen.apk` + `FakeMap.apk`, so a single executable is enough. Put
-  another `auto-test.sh` / `auto-test.yaml` next to the executable and the app uses that copy instead (editing the
-  script / test cases needs no rebuild); the TC list on screen comes from the YAML file in use, which is passed to the
-  script with `--tc-file`.
+- The test logic is still `auto-test.sh` with its library `lib/`; the test cases (list, order, steps, requirements)
+  live in `auto-test.yaml`. The app embeds the script + `lib/` + `auto-test.yaml` + `TestFullscreen.apk` +
+  `FakeMap.apk`, so a single executable is enough. Put another `auto-test.sh` (together with its `lib/` folder) /
+  `auto-test.yaml` next to the executable and the app uses that copy instead (editing the script / test cases needs no
+  rebuild); the TC list on screen comes from the YAML file in use, which is passed to the script with `--tc-file`.
+- The app follows the script through its machine-readable `--events` output (`@event {json}` lines, see
+  `src/events.rs`), not through the text of the log.
 - "Advanced" → "Test case file (YAML)": pick another test case file (independent of the app fields; the path box and
-  the "..." button are currently locked by `TC_FILE_EDITABLE` in `src/main.rs`); the TC list reloads from that file,
+  the "..." button are currently locked by `TC_FILE_EDITABLE` in `src/config.rs`); the TC list reloads from that file,
   the choice is remembered for the next launch, and the "Default" button switches back to `auto-test.yaml`.
 - Pick an adb device and the TCs: a Connect Wide device shows only the TC_W set, Connect Standard/Lite shows only the
   TC_SL set (other / unrecognized devices show both). Then "Check environment", "Run", watch the live log and the
@@ -62,6 +64,24 @@ without them. To install them manually: Ubuntu `sudo apt install -y python3-pil 
 
 What no app can do for you: tap "Allow USB debugging" on the device the first time; on Windows, the device's USB
 driver (if Windows does not detect it automatically).
+
+## Code layout
+
+One-way data flow (Model - Message - Update - View):
+
+| Module | Role |
+|---|---|
+| `src/model.rs` | The state of the app: plain data and read-only queries |
+| `src/ui/` | Draws the model (`top_bar`, `side_panel`, `tc_panel`, `log_panel`, `setup_window`, `language`) and returns what the user did as `Msg`s; `style` / `widgets` hold the look and shared widgets |
+| `src/msg.rs` | `Msg` (a click, a script event, a background result) and `Effect` (what has to be done outside) |
+| `src/update.rs` | The only place the state changes: `update(model, msg)` returns the effects. Unit-tested |
+| `src/services.rs` | Carries out the effects (script process, adb, installer, files, clipboard) and turns their results into `Msg`s |
+| `src/runner.rs`, `src/events.rs` | bash / adb processes; the script's `--events` contract |
+| `src/setup/` | "Computer components": detection and install order in `mod.rs`, installs shared by every OS in `common.rs`, the OS-specific ones in `linux.rs` / `windows.rs` / `macos.rs` |
+| `src/assets.rs`, `src/config.rs`, `src/i18n.rs`, `src/instance.rs`, `src/selftest.rs` | Embedded files, fixed settings, languages, single instance, screenshot self-check |
+
+Tests: `cargo test` (GUI rules, event parsing, embedded files) and `../tests/script-tests.sh` (the script without a
+device).
 
 ## Build
 

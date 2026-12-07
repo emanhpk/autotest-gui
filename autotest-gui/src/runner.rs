@@ -1,5 +1,5 @@
-//! Everything that talks to the outside: finding bash, running auto-test.sh, querying adb, and turning the
-//! script's log lines into events for the UI.
+//! Everything that talks to the outside: finding bash, running auto-test.sh, querying adb.
+//! (What the script's output means for the UI is in events.rs.)
 
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
@@ -184,27 +184,7 @@ pub fn family_of(product: &str) -> Option<&'static str> {
     }
 }
 
-// ---------------------------------------------------------------- log parsing
-
-/// What a log line of auto-test.sh means for the UI.
-#[derive(Debug, PartialEq)]
-pub enum Event {
-    /// "================ TC_W_1.0.5 ================"
-    TcStart(String),
-    /// "  => PASS Step1: message"
-    Step { status: String, step: String, msg: String },
-    /// "TC_W_1.0.5: PASS" (summary)
-    TcFinal { tc: String, status: String },
-    /// "Thư mục kết quả: ./TC_fullscreen_..."
-    ResultDir(String),
-    /// "RESULT: PASS   PASS=..."
-    Result(String),
-    /// "Kết quả kiểm tra môi trường: 0 lỗi, 2 cảnh báo"
-    EnvSummary(String),
-    /// "  ảnh lỗi: ./TC_fullscreen_.../FAIL_TC_W_1.0.5_Step2.png" (annotated screenshot of the last step)
-    Image(String),
-    None,
-}
+// ---------------------------------------------------------------- log lines
 
 /// Log line without its "[hh:mm:ss] " prefix.
 pub fn strip_time(line: &str) -> &str {
@@ -216,58 +196,13 @@ pub fn strip_time(line: &str) -> &str {
     }
 }
 
-pub fn parse(line: &str) -> Event {
-    let body = strip_time(line);
-    if body.starts_with("================ TC_") {
-        let id = body.trim_matches(|c| c == '=' || c == ' ');
-        return Event::TcStart(id.trim_start_matches("TC_").to_owned());
-    }
-    if let Some(rest) = body.trim_start().strip_prefix("=> ") {
-        if let Some((status, rest)) = rest.split_once(' ') {
-            let (step, msg) = rest.split_once(": ").unwrap_or((rest, ""));
-            return Event::Step { status: status.to_owned(), step: step.to_owned(), msg: msg.to_owned() };
-        }
-    }
-    if let Some(rest) = body.strip_prefix("TC_") {
-        if let Some((tc, status)) = rest.split_once(": ") {
-            if matches!(status, "PASS" | "FAIL" | "BLOCKED" | "N/A") && !tc.contains(' ') {
-                return Event::TcFinal { tc: tc.to_owned(), status: status.to_owned() };
-            }
-        }
-    }
-    if let Some(dir) = body.strip_prefix("Thư mục kết quả: ") {
-        return Event::ResultDir(dir.trim().to_owned());
-    }
-    if let Some(rest) = body.strip_prefix("RESULT: ") {
-        return Event::Result(rest.trim().to_owned());
-    }
-    if let Some(path) = body.trim_start().strip_prefix("ảnh lỗi: ") {
-        return Event::Image(path.trim().to_owned());
-    }
-    if let Some(rest) = body.strip_prefix("Kết quả kiểm tra môi trường: ") {
-        return Event::EnvSummary(rest.trim().to_owned());
-    }
-    Event::None
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn parses_script_lines() {
-        assert_eq!(parse("[18:36:21] ================ TC_SL_1.0.13 ================"), Event::TcStart("SL_1.0.13".into()));
-        assert_eq!(
-            parse("[18:36:21]   => FAIL Step2: Guide x=0..10, mong đợi phủ vùng S2"),
-            Event::Step { status: "FAIL".into(), step: "Step2".into(), msg: "Guide x=0..10, mong đợi phủ vùng S2".into() }
-        );
-        assert_eq!(
-            parse("[18:36:21]   => N/A -: TC dành cho RHD, máy là LHD"),
-            Event::Step { status: "N/A".into(), step: "-".into(), msg: "TC dành cho RHD, máy là LHD".into() }
-        );
-        assert_eq!(parse("[18:40:00] TC_W_1.0.5: BLOCKED"), Event::TcFinal { tc: "W_1.0.5".into(), status: "BLOCKED".into() });
-        assert_eq!(parse("  TC_W_1.0.5   Step1    PASS    ok"), Event::None);
-        assert_eq!(parse("[18:40:00] Thư mục kết quả: ./TC_fullscreen_1"), Event::ResultDir("./TC_fullscreen_1".into()));
-        assert_eq!(parse("[18:40:00] RESULT: PASS   PASS=3"), Event::Result("PASS   PASS=3".into()));
+    fn strips_the_time_prefix() {
+        assert_eq!(strip_time("[18:36:21]   => PASS Step1: ok"), "  => PASS Step1: ok");
+        assert_eq!(strip_time("  TC_W_1.0.5   Step1    PASS    ok"), "  TC_W_1.0.5   Step1    PASS    ok");
     }
 }

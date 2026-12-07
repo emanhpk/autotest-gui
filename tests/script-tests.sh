@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# Tests of auto-test.sh that need no device: syntax of the script and its library, the test case loader
+# (lib/tc_loader.py) on auto-test.yaml and on broken files, the --events JSON output, and the applicability rules
+# (lib/rules.sh) driven by the YAML metadata. Run on Linux and on macOS (bash 3.2) by the CI.
+# Usage: tests/script-tests.sh   (exit code 0 = every test passed)
+set -u
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+PY=python3; command -v python3 >/dev/null 2>&1 || PY=python
+TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+FAILS=0; N=0
+ok()   { N=$((N+1)); echo "ok   $1"; }
+fail() { N=$((N+1)); FAILS=$((FAILS+1)); echo "FAIL $1${2:+: $2}"; }
+check() { local name=$1; shift; if "$@"; then ok "$name"; else fail "$name"; fi; }
+eq() { [ "$2" = "$3" ] && ok "$1" || fail "$1" "expected [$3], got [$2]"; }
+
+echo "# bash $BASH_VERSION, $("$PY" --version 2>&1)"
+
+# ---- syntax
+check "auto-test.sh syntax" bash -n "$ROOT/auto-test.sh"
+for f in "$ROOT"/lib/*.sh; do check "lib/$(basename "$f") syntax" bash -n "$f"; done
+check "--help" bash -c '"$1" --help >/dev/null' _ "$ROOT/auto-test.sh"
+
+# ---- test case loader
+GEN="$TMP/gen.sh"
+if "$PY" -I "$ROOT/lib/tc_loader.py" "$ROOT/auto-test.yaml" > "$GEN" 2>"$TMP/err"; then ok "loader reads auto-test.yaml"
+else fail "loader reads auto-test.yaml" "$(cat "$TMP/err")"; fi
+check "generated bash syntax" bash -n "$GEN"
+( . "$GEN"; [ ${#W_TCS[@]} -eq 47 ] && [ ${#SL_TCS[@]} -eq 59 ] ) && ok "47 W + 59 SL test cases" || fail "47 W + 59 SL test cases"
+( . "$GEN"; for t in "${W_TCS[@]}" "${SL_TCS[@]}"; do declare -F "tc_${t//./_}" >/dev/null || exit 1; done ) \
+  && ok "one function per test case" || fail "one function per test case"
+
+bad() {   # <name> <sed expression applied to the first test case> <expected text in the error>
+  sed "$2" "$ROOT/auto-test.yaml" > "$TMP/bad.yaml"
+  if "$PY" -I "$ROOT/lib/tc_loader.py" "$TMP/bad.yaml" >/dev/null 2>"$TMP/err"; then fail "loader rejects $1" "accepted"
+  elif grep -q "bad.yaml:[0-9]*: .*$3" "$TMP/err"; then ok "loader rejects $1"
+  else fail "loader rejects $1" "$(cat "$TMP/err")"; fi
+}
+bad "unknown requires" '0,/    requires: \[lapp\]/s//    requires: [lappp]/' "'requires' không có giá trị 'lappp'"
+bad "unknown needs" '0,/    requires: \[lapp\]/s//    needs: [fly]/' "'needs' không có giá trị 'fly'"
+bad "bad start" '0,/    requires: \[lapp\]/s//    start: later/' "start phải là"
+bad "bad drive" '0,/    drive: LHD\/RHD/s//    drive: both/' "drive phải là"
+bad "id / arg mismatch" '0,/  - id: TC_W_1.0.2$/s//  - id: TC_W_1.0.1/' "id 'TC_W_1.0.1' không khớp"
+bad "unknown key" '0,/    requires: \[lapp\]/s//    requirez: [lapp]/' "khoá 'requirez' không hợp lệ"
+
+# ---- --events output (lib/core.sh)
+(
+  EVENTS=1; LOG=/dev/null; STOP_FILE=""
+  . "$ROOT/lib/core.sh"
+  emit step tc "W_1.0.5" step "Step2" status FAIL msg $'a "q" \\ b\tc\nd\r & ~ $x ` ạ'
+) > "$TMP/ev.txt"
+got=$("$PY" -c '
+import json, sys
+line = open(sys.argv[1], encoding="utf-8").read().rstrip("\n")
+assert line.startswith("@event "), line
+d = json.loads(line[len("@event "):])
+print(d["ev"], d["tc"], d["step"], d["status"], repr(d["msg"]))' "$TMP/ev.txt" 2>&1)
+eq "emit writes valid JSON" "$got" "step W_1.0.5 Step2 FAIL 'a \"q\" \\\\ b\\tc\\nd & ~ \$x \` ạ'"
+( EVENTS=0; LOG=/dev/null; STOP_FILE=""; . "$ROOT/lib/core.sh"; emit tc_start tc W_1.0.1 ) > "$TMP/ev0.txt"
+check "no events without --events" test ! -s "$TMP/ev0.txt"
+
+# ---- applicability rules (lib/rules.sh) from the YAML metadata
+na() {   # <tc> [VAR=value ...]: prints the N/A reason with a device that has every app (overridable)
+  local tc=$1; shift
+  ( . "$GEN"; . "$ROOT/lib/rules.sh"
+    installed() { [ "$1" != missing ]; }
+    FAMILY=${tc%%_*} PLATFORM=test DRIVE=LHD EV_TYPE=EV BUILD_TYPE=userdebug
+    APP1=a/.A AX1=ax1/.A AX2=ax2/.A LAPP=lapp CAM=cam/.C M3P=m3p/.M PHONE=ph VC=vc BTM=bt/.B CALL=call/.C MAN=man/.M
+    GLEO=gleo/.G GUIDE_PKG=guide
+    for a in "$@"; do eval "$a"; done
+    not_applicable "$tc" )
+}
+eq "applies with every app" "$(na W_1.0.1)" ""
+eq "other platform" "$(na W_1.0.1 FAMILY=SL)" "platform test không thuộc bộ TC_W (Connect Wide)"
+eq "other driver side" "$(na W_1.0.3)" "TC dành cho RHD, máy là LHD"
+eq "missing landscape app" "$(na W_1.0.1 LAPP=)" "không có app landscape-only (--landscape-app) trên máy (xem dòng 'Apps:' trong log)"
+eq "app not installed" "$(na SL_1.0.59 VC=missing)" "thiếu app missing"
+eq "app1 is not an N/A reason" "$(na W_1.0.2 APP1=)" ""
+eq "full S1+S2 on ICE" "$(na W_1.0.5 EV_TYPE=ICE)" "xe ICE: HomeScreen không bao giờ cho full S1+S2"
+eq "full S1+S2 on HEV" "$(na W_1.0.5 EV_TYPE=HEV)" ""
+eq "safety popup on HEV" "$(na W_1.0.7 EV_TYPE=HEV)" "xe HEV không có popup safety mode (chỉ EV)"
+eq "dev mode on a user build" "$(na SL_1.0.13 BUILD_TYPE=user)" "build user: lệnh homescreen_dev_mode bị bỏ qua, không ép được fullscreen_available"
+eq "dev mode off TC on a user build" "$(na SL_1.0.18 BUILD_TYPE=user)" ""
+meta() { ( . "$GEN"; . "$ROOT/lib/rules.sh"; "$@" && echo yes || echo no ); }
+eq "touch from needs" "$(meta tc_has W_1.0.13 needs touch)" yes
+eq "no touch" "$(meta tc_has W_1.0.1 needs touch)" no
+eq "first boot start" "$( . "$GEN"; tc_meta SL_1.0.1 start)" first_boot
+eq "camera TC allowed with the camera on" "$( . "$GEN"; tc_meta SL_1.0.38 allows_camera)" true
+
+echo "# $((N-FAILS))/$N passed"
+[ "$FAILS" = 0 ]
