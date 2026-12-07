@@ -86,5 +86,37 @@ eq "no touch" "$(meta tc_has W_1.0.1 needs touch)" no
 eq "first boot start" "$( . "$GEN"; tc_meta SL_1.0.1 start)" first_boot
 eq "camera TC allowed with the camera on" "$( . "$GEN"; tc_meta SL_1.0.38 allows_camera)" true
 
+# ---- waiting and HomeScreen reads (lib/device.sh) with a fake adb
+dev_env() {   # <body>: lib/device.sh with sh_ answering from $TMP/sf_* (screen) and a fixed HomeScreen state
+  bash -c '
+    LOG=/dev/null; STOP_FILE=""; EVENTS=0; FIXED_WAITS=${FIXED_WAITS:-0}; USER_ID=10; PROVIDER=content://p; T=$1
+    . "$2/lib/core.sh"; . "$2/lib/device.sh"
+    sh_() {
+      case "$*" in
+        *getTaskPosition*getFullscreenStatus*)
+          printf "%s\n" "P:Result: Bundle[{position=[com.autoever.navi/a.L, 2][com.android.car.media/b.M, 1]}]" \
+                        "F:Result: Bundle[{packageName=, fullscreenStatus=S2}]" ;;
+        *getTaskPosition*) echo "Result: Bundle[{position=[x.y/a.B, 3]}]" ;;
+        "dumpsys SurfaceFlinger")
+          n=$(( $(cat "$T/sf_n" 2>/dev/null || echo 0) + 1 )); echo $n > "$T/sf_n"
+          x=$(sed -n "${n}p" "$T/sf_frames"); [ -z "$x" ] && x=$(tail -1 "$T/sf_frames")
+          printf "%s\n" "Display 0 (physical)" "  - Output Layer 0x1(app#1)" "      displayFrame=[0 0 $x 10] bufferTransform=0" ;;
+      esac
+    }
+    eval "$3"' _ "$TMP" "$ROOT" "$1"
+}
+got=$(dev_env 'hs_snap; task_positions; fullscreen_status; task_weight com.android.car.media; task_positions | wc -l | tr -d " "
+  hs_drop; task_positions')
+eq "HomeScreen snapshot" "$got" "$(printf '%s\n' 'com.autoever.navi 2' 'com.android.car.media 1' S2 1 2 'x.y 3')"
+eq "empty snapshot has no task" "$(dev_env 'hs_snap; HS_POS=; task_positions | wc -l | tr -d " "')" 0
+settle_reads() {   # <frames, one per read> <settle args>: number of screen reads settle makes
+  rm -f "$TMP/sf_n"; printf '%s\n' $1 > "$TMP/sf_frames"; dev_env "settle $2"; cat "$TMP/sf_n" 2>/dev/null || echo 0
+}
+eq "settle: still screen, 3 reads" "$(settle_reads "5" "2 0")" 3
+eq "settle: waits for the move to end" "$(settle_reads "1 2 3 4 4 4" "3 0")" 6
+eq "settle: never longer than max" "$(settle_reads "1 2 3 4 5 6 7 8 9" "1 0")" 4
+eq "settle 0 returns at once" "$(settle_reads "5" "0")" 0
+eq "--fixed-waits does not read the screen" "$(FIXED_WAITS=1 settle_reads "5" "0.7 0")" 0
+
 echo "# $((N-FAILS))/$N passed"
 [ "$FAILS" = 0 ]

@@ -65,7 +65,7 @@ tap_window_bar() {   # <other pkg>: tap in the gap between Map and the other app
   read -r ml _ mr _ <<<"$m"; read -r gl _ gr _ <<<"$g"
   if [ "$mr" -le "$gl" ]; then x=$(((mr+gl)/2)); else x=$(((gr+ml)/2)); fi
   y=$(((S2_T+S2_B)/2)); sh_ input tap "$x" "$y"
-  log "  tap Window bar tại ($x,$y)"; sleep 3
+  log "  tap Window bar tại ($x,$y)"; settle 3
 }
 
 # App 1 on the driver side + Map on the other side; <cells> = App 1 cells at start (Map has the rest)
@@ -80,10 +80,19 @@ w_resize_setup() {   # <app cells 1|2>
 FRESH_BOOT=0   # 1 = reset_SL_boot has just done a first boot for this TC: the TC's own first_boot reuses it
 first_boot() {
   if [ "$FRESH_BOOT" = 1 ]; then FRESH_BOOT=0; log "  first boot: vừa thực hiện khi reset, dùng lại ($(task_positions | tr '\n' ' '))"; return; fi
-  sh_ am force-stop "$HOME_PKG"; sleep 10
+  sh_ am force-stop "$HOME_PKG"
   local i need=2; [ "$FAMILY" = SL ] && need=1
-  for i in 1 2 3 4 5 6 7 8; do [ "$(task_positions | wc -l)" -ge $need ] && break; sleep 3; done
-  sleep 2; log "  first boot: $(task_positions | tr '\n' ' ')"
+  if [ "$FIXED_WAITS" = 1 ]; then
+    sleep 10
+    for i in 1 2 3 4 5 6 7 8; do [ "$(task_positions | wc -l)" -ge $need ] && break; sleep 3; done
+    sleep 2
+  else
+    # HomeScreen restarts by itself: poll until its apps are back (each read takes ~1 s), then let the screen settle
+    sleep 5
+    for i in $(seq 1 16); do [ "$(task_positions | wc -l)" -ge $need ] && break; sleep 1; done
+    settle 3 1
+  fi
+  log "  first boot: $(task_positions | tr '\n' ' ')"
 }
 
 # Map <mc>-Cell + App 1 (AX1) <3-mc>-Cell on screen; mc=1 means the Window bar was swiped toward Map

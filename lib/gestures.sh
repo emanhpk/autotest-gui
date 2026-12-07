@@ -57,7 +57,7 @@ swipe_window_bar() {   # toward_map|toward_other  <other pkg>
   [ "$1" = toward_map ] && dir=$((-dir))
   y=$(((S2_T+S2_B)/2))
   sh_ input swipe "$x" "$y" $((x + dir*$(SWIPE_DIST))) "$y" 500
-  log "  swipe Window bar $1 from ($x,$y) by $((dir*$(SWIPE_DIST)))px"; sleep 2
+  log "  swipe Window bar $1 from ($x,$y) by $((dir*$(SWIPE_DIST)))px"; settle 2
 }
 
 # CSL: one app fills both cells; its Window bar sits on the driver-side edge. Pull it inward to bring back the
@@ -69,7 +69,7 @@ pull_edge_bar() {
   if [ "$DRIVE" = RHD ]; then x=$(((ar+S2_R)/2)); dir=-1; else x=$(((S2_L+al)/2)); dir=1; fi
   y=$(((S2_T+S2_B)/2))
   sh_ input swipe "$x" "$y" $((x + dir*$(SWIPE_DIST))) "$y" 500
-  log "  pull edge Window bar from ($x,$y) by $((dir*$(SWIPE_DIST)))px"; sleep 3
+  log "  pull edge Window bar from ($x,$y) by $((dir*$(SWIPE_DIST)))px"; settle 3
 }
 
 # ---- 3-finger gestures: the HomeScreen window swap needs 3 pointers, "input swipe" only has 1.
@@ -108,7 +108,7 @@ swipe3() {
   read -r l _ r _ <<<"$f"; x=$(((l+r)/2)); y=$(((S2_T+S2_B)/2)); dx=$(( DENS * 900 / 160 )); [ "$dir" = left ] && dx=$((-dx))
   [ $((x+dx)) -lt 0 ] && dx=$((-x+20)); [ $((x+dx)) -ge "$DISP_W" ] && dx=$((DISP_W-x-20))
   sh_ "$MT3_DEV" "$x" "$y" $((x+dx)) "$y" 25
-  log "  swipe 3 ngón trên ${pkg##*.} $dir từ ($x,$y) $dx px"; sleep 3
+  log "  swipe 3 ngón trên ${pkg##*.} $dir từ ($x,$y) $dx px"; settle 3
 }
 
 # 3-finger double tap on <pkg>'s window (HomeScreen WindowDoubleTapHandler: 2 taps within TapTuning.doubleTapDurationMs=350ms).
@@ -189,8 +189,8 @@ w(n+1, b''.join(ev(3,47,s)+ev(3,57,-1) for s in range(3)) + ev(1,330,0) + ev(0,0
 PYEOF
   sh_ rm -rf /data/local/tmp/sdf; "${ADB[@]}" push "$tmp" /data/local/tmp/sdf >/dev/null 2>&1
   sh_ "for f in /data/local/tmp/sdf/f*.bin; do cat \$f > $TOUCH_DEV; sleep 0.025; done"
-  log "  vuốt xuống 3 ngón trên ${pkg##*.} tại x=$x, y $y1 -> $y2"; sleep "$w"
+  log "  vuốt xuống 3 ngón trên ${pkg##*.} tại x=$x, y $y1 -> $y2"; settle "$w"
 }
 
-hide_bars() { tap_node 'id/immersive_mode_on$|hide.?system.?bars' hide || { record "$1" FAIL "không tìm thấy nút Hide SystemBars"; return 1; }; sleep 2; }
-show_bars() { tap_node 'id/immersive_mode_off$|show.?system.?bars' show || { record "$1" FAIL "không tìm thấy nút Show SystemBars"; return 1; }; sleep 2; }
+hide_bars() { tap_node 'id/immersive_mode_on$|hide.?system.?bars' hide || { record "$1" FAIL "không tìm thấy nút Hide SystemBars"; return 1; }; settle 2; }
+show_bars() { tap_node 'id/immersive_mode_off$|show.?system.?bars' show || { record "$1" FAIL "không tìm thấy nút Show SystemBars"; return 1; }; settle 2; }

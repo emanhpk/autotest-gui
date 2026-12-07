@@ -18,4 +18,17 @@ to `LIB` in `autotest-gui/src/assets.rs`. A GUI test fails when the two lists di
 The GUI reads the machine-readable `--events` lines (`@event {json}`), never the log text. The events are listed
 in `auto-test.sh --help` and parsed in `autotest-gui/src/events.rs`.
 
-Tests that need no device: `tests/script-tests.sh` (syntax, loader, `--events` JSON, applicability rules).
+## Speed
+
+Most of a run is waiting for the device, so the driver layer waits as little as it safely can:
+
+- After an action (launch, swipe, tap, gesture) `settle <max>` polls the screen (`dumpsys SurfaceFlinger`, ~50 ms)
+  and goes on as soon as the layers stop moving; `<max>` is the fixed wait used before and is never exceeded.
+  `--fixed-waits` brings back the fixed waits (use it if a run gives FAILs that a slower run does not).
+- A HomeScreen provider read (`content call`) costs ~1 s. The checks and the resets read it once (`hs_snap`, both
+  methods in parallel, together with the screenshot) and reuse that copy until `hs_drop`. Only take a snapshot where
+  nothing acts on the device before `hs_drop`.
+- "Vehicle first boots" polls until HomeScreen has its apps back instead of a fixed 10 s.
+
+Tests that need no device: `tests/script-tests.sh` (syntax, loader, `--events` JSON, applicability rules, waiting
+and HomeScreen reads with a fake `adb`).

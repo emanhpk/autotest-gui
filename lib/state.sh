@@ -19,26 +19,30 @@ precondition() {
 
 leave_fullscreen() {
   local fs; fs=$(fullscreen_status)
-  if [ -n "$fs" ] && [ "$fs" != NONE ]; then tap_node 'id/immersive_mode_off$' reset_show >/dev/null; sleep 2; fi
+  if [ -n "$fs" ] && [ "$fs" != NONE ]; then tap_node 'id/immersive_mode_off$' reset_show >/dev/null; hs_drop; settle 2; fi
 }
 
 # CW: close Guide, Map back to its default 2-Cell on the driver side
+# The HomeScreen state is read once per stage (hs_snap) and read again after anything that changes the screen.
 reset_W() {
+  hs_snap
   leave_fullscreen
   [ "$(task_weight "$MAP_PKG")" = 1 ] && [ -n "$(frame "$GUIDE_PKG")" ] && swipe_window_bar toward_other "$GUIDE_PKG" >/dev/null
+  hs_drop
   sh_ am force-stop --user "$USER_ID" "$GUIDE_PKG"
   [ -n "$LAPP" ] && sh_ am force-stop --user "$USER_ID" "${LAPP%%/*}"
   [ -n "$M3P" ] && sh_ am force-stop --user "$USER_ID" "${M3P%%/*}"; [ -n "$M3P2" ] && sh_ am force-stop --user "$USER_ID" "${M3P2%%/*}"
   for c in "$BTM" "$CALL" "$MAN" "$GLEO"; do [ -n "$c" ] && sh_ am force-stop --user "$USER_ID" "${c%%/*}"; done
   [ -n "$AX1" ] && sh_ am force-stop --user "$USER_ID" "${AX1%%/*}"; [ -n "$AX2" ] && sh_ am force-stop --user "$USER_ID" "${AX2%%/*}"
-  sleep 2
+  settle 2
+  hs_snap
   if [ "$(task_weight "$MAP_PKG")" = 1 ]; then
     local o; o=$(task_positions | awk -v p="$MAP_PKG" '$1 != p { print $1; exit }')
-    [ -n "$o" ] && swipe_window_bar toward_other "$o" >/dev/null
+    [ -n "$o" ] && { swipe_window_bar toward_other "$o" >/dev/null; hs_drop; }
   fi
-  [ -z "$(frame "$MAP_PKG")" ] && launch "$MAP_PKG"   # HMG Navi back in the Map slot after a 3rd party Map was stopped
+  [ -z "$(frame "$MAP_PKG")" ] && { launch "$MAP_PKG"; hs_drop; }   # HMG Navi back in the Map slot after a 3rd party Map was stopped
   # default home: Map 2-Cell on the driver side + media 1-Cell (relaunch media if the other app went away)
-  if [ -z "$(task_weight "${APP1%%/*}")" ] && [ -n "$APP1" ]; then launch "$APP1"; fi
+  if [ -z "$(task_weight "${APP1%%/*}")" ] && [ -n "$APP1" ]; then launch "$APP1"; hs_drop; fi
   # Map must sit on the driver side (a previous TC may have swapped the apps): compare it with the other app
   local o m ml ol; o=$(other_pkg)
   if [ -n "$o" ]; then
@@ -50,6 +54,7 @@ reset_W() {
       fi
     fi
   fi
+  hs_drop
 }
 
 # CSL: App 1 1-Cell (passenger side) + Map 1-Cell (driver side)
@@ -61,11 +66,13 @@ reset_SL() {
   done
   first_boot
   launch "$APP1"
-  if [ "$(task_positions | wc -l)" -lt 2 ]; then pull_edge_bar "${APP1%%/*}"; fi
+  hs_snap
+  if [ "$(task_positions | wc -l)" -lt 2 ]; then pull_edge_bar "${APP1%%/*}"; hs_snap; fi
   local pos; pos=$(task_positions | tr '\n' ' ')
   if [ "$(task_weight "$MAP_PKG")" != 1 ] || [ "$(task_weight "${APP1%%/*}")" != 1 ]; then
-    log "  không dựng được trạng thái App 1 1-Cell + Map 1-Cell (tasks: $pos)"; return 1
+    hs_drop; log "  không dựng được trạng thái App 1 1-Cell + Map 1-Cell (tasks: $pos)"; return 1
   fi
+  hs_drop
   log "  Initial: ${APP1%%/*} 1-Cell + $MAP_PKG 1-Cell"
 }
 

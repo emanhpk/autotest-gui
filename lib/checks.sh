@@ -23,9 +23,11 @@ LAST_LAYOUT=""
 # expect_layout <step> <driver pkg> <cells> [<passenger pkg> <cells>]
 #   apps side by side in the app area, driver-side app on the driver side, Window bar between them,
 #   cell widths from HomeScreen slot config, not in full screen.
-expect_layout() {
+# The checks read the HomeScreen state once (shot_and_snap) and drop that copy when they end.
+expect_layout() { _expect_layout "$@"; local rc=$?; hs_drop; return $rc; }
+_expect_layout() {
   local step="$1" dp="$2" dc="$3" pp="${4:-}" pc="${5:-}" why=() fs d p l t r b dl dr pl pr
-  shot "$step"; fs=$(fullscreen_status)
+  shot_and_snap "$step"; fs=$(fullscreen_status)
   d=$(frame "$dp"); [ -n "$pp" ] && p=$(frame "$pp")
   log "  ${dp##*.}: ${d:-<none>}  ${pp:+${pp##*.}: ${p:-<none>}}  fullscreen=$fs  tasks: $(task_positions | tr '\n' ' ')"
   { [ "$fs" = NONE ] || [ -z "$fs" ]; } || why+=("HomeScreen vẫn báo fullscreen=$fs")
@@ -57,9 +59,10 @@ expect_layout() {
 }
 
 # expect_same_layout <step> <saved LAST_LAYOUT>: apps are back at exactly the same position as before
-expect_same_layout() {
+expect_same_layout() { _expect_same_layout "$@"; local rc=$?; hs_drop; return $rc; }
+_expect_same_layout() {
   local step="$1" saved="$2" why=() e
-  shot "$step"
+  shot_and_snap "$step"
   local fs; fs=$(fullscreen_status); { [ "$fs" = NONE ] || [ -z "$fs" ]; } || why+=("HomeScreen vẫn báo fullscreen=$fs")
   IFS='|' read -ra items <<<"$saved"
   for e in "${items[@]}"; do
@@ -74,9 +77,10 @@ expect_same_layout() {
 }
 
 # expect_full <step> S1S2|S2
-expect_full() {
+expect_full() { _expect_full "$@"; local rc=$?; hs_drop; return $rc; }
+_expect_full() {
   local step="$1" want="$2" g fs why=()
-  shot "$step"; g=$(frame "$GUIDE_PKG"); fs=$(fullscreen_status)
+  shot_and_snap "$step"; g=$(frame "$GUIDE_PKG"); fs=$(fullscreen_status)
   log "  Guide on screen: ${g:-<none>}   fullscreen=$fs   S2=$S2_L..$S2_R   display=${DISP_W}x${DISP_H}"
   [ -z "$g" ] && { record "$step" FAIL "Guide không hiển thị"; return; }
   read -r gl gt gr gb <<<"$g"

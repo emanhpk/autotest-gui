@@ -27,9 +27,10 @@ stop_record() {   # $1 = keep (1/0)
   [ -z "$REC_PID" ] && return
   local k segs n=0 f parts=()
   : > "$REC_STOP"   # no new segment after this one
+  local j
   for k in 1 2 3 4 5; do   # the next segment may still be starting on the device: interrupt until the loop has ended
-    sh_ pkill -INT screenrecord >/dev/null 2>&1; sleep 1
-    kill -0 "$REC_PID" 2>/dev/null || break
+    sh_ pkill -INT screenrecord >/dev/null 2>&1
+    for j in 1 2 3 4 5; do sleep 0.2; kill -0 "$REC_PID" 2>/dev/null || break 2; done
   done
   kill "$REC_PID" 2>/dev/null; wait "$REC_PID" 2>/dev/null; REC_PID=""; rm -f "$REC_STOP"
   if [ "$1" = 1 ]; then

@@ -6,9 +6,41 @@ sh_()  { "${ADB[@]}" shell "$@" | tr -d '\r'; }
 vhal() { sh_ dumpsys activity service CarService inject-vhal-event "$@" >> "$OUT/adb.log" 2>&1; }
 dev()  { sh_ am broadcast -a homescreen_dev_mode --es value "$1" >> "$OUT/adb.log" 2>&1; }
 MAIN_DISPLAY=""
+main_display() { [ -z "$MAIN_DISPLAY" ] && MAIN_DISPLAY=$(sh_ dumpsys SurfaceFlinger --display-id | awk '/^Display /{print $2; exit}'); }
 shot() {
-  [ -z "$MAIN_DISPLAY" ] && MAIN_DISPLAY=$(sh_ dumpsys SurfaceFlinger --display-id | awk '/^Display /{print $2; exit}')
+  main_display
   "${ADB[@]}" exec-out screencap -p ${MAIN_DISPLAY:+-d "$MAIN_DISPLAY"} > "$OUT/$1.png" 2>/dev/null
+}
+# Screenshot and HomeScreen snapshot at the same time (the screenshot takes ~0.4 s, the snapshot ~1 s)
+shot_and_snap() {
+  main_display
+  shot "$1" & local p=$!
+  hs_snap; wait "$p"
+}
+
+########## Waiting for the screen ##########
+# FIXED_WAITS=1 (--fixed-waits): always wait the full time after an action (the behaviour of older versions)
+# What is on the main display: every layer with its frame and crop (one dumpsys SurfaceFlinger, ~50 ms)
+screen_sig() {
+  sh_ dumpsys SurfaceFlinger 2>/dev/null | awk '
+    /^Display [0-9]+ \(physical/ { n++; insec = (n == 1); next }
+    /^Display [0-9]+ / && n > 0 { insec = 0 }
+    insec && /- Output Layer/ { s=$0; sub(/.*Output Layer [0-9a-fx]+\(/, "", s); print s }
+    insec && /displayFrame=\[/ { s=$0; sub(/.*displayFrame=/, "", s); sub(/ bufferTransform.*/, "", s); print s }'
+}
+# settle <max s> [<min s>]: wait after an action until the screen stops moving - at least <min> (default 0.5 s), then
+# until 3 reads in a row (~0.3 s apart) show the same layers at the same place; never longer than <max>, the fixed
+# wait used before.
+settle() {
+  local max="$1" min="${2:-0.5}" left prev="" cur same=0
+  if [ "$FIXED_WAITS" = 1 ]; then sleep "$max"; return; fi
+  left=$(awk -v a="$max" -v b="$min" 'BEGIN { if (b > a) b = a; printf "%d %s", (a - b) * 1000, b }')
+  sleep "${left#* }"; left=${left%% *}
+  while [ "$left" -gt 0 ]; do
+    cur=$(screen_sig)
+    if [ -n "$cur" ] && [ "$cur" = "$prev" ]; then same=$((same+1)); [ "$same" -ge 2 ] && return 0; else same=0; fi
+    prev=$cur; sleep 0.25; left=$((left-300))
+  done
 }
 
 ########## Device readers ##########
@@ -33,9 +65,27 @@ task_bounds() {
 }
 
 provider() { sh_ content call --user "$USER_ID" --uri "$PROVIDER" --method "$1" 2>/dev/null; }
-fullscreen_status() { provider getFullscreenStatus | sed -n 's/.*fullscreenStatus=\([A-Z0-9]*\).*/\1/p'; }
+parse_fs() { sed -n 's/.*fullscreenStatus=\([A-Z0-9]*\).*/\1/p'; }
+parse_positions() { grep -o '\[[^],[]*, *[0-9]*\]' | sed -E 's#\[([^/]*)/[^,]*, *([0-9]+)\]#\1 \2#'; }
+# Each "content call" starts a new process on the device (~1 s). A check reads the HomeScreen state many times while
+# nothing moves, so hs_snap reads it once (both methods in parallel) and the readers below use that copy until
+# hs_drop. Take a snapshot only where nothing acts on the device until hs_drop.
+HS_SNAP=0; HS_POS=""; HS_FS=""
+hs_snap() {
+  local out
+  out=$(sh_ "(content call --user $USER_ID --uri $PROVIDER --method getTaskPosition 2>/dev/null | sed 's/^/P:/') &
+    (content call --user $USER_ID --uri $PROVIDER --method getFullscreenStatus 2>/dev/null | sed 's/^/F:/'); wait")
+  HS_POS=$(sed -n 's/^P://p' <<<"$out" | parse_positions)
+  HS_FS=$(sed -n 's/^F://p' <<<"$out" | parse_fs)
+  HS_SNAP=1
+}
+hs_drop() { HS_SNAP=0; HS_POS=""; HS_FS=""; }
+fullscreen_status() { if [ "$HS_SNAP" = 1 ]; then echo "$HS_FS"; else provider getFullscreenStatus | parse_fs; fi; }
 # "pkg weight" per visible app, physical left-to-right
-task_positions() { provider getTaskPosition | grep -o '\[[^],[]*, *[0-9]*\]' | sed -E 's#\[([^/]*)/[^,]*, *([0-9]+)\]#\1 \2#'; }
+task_positions() {
+  if [ "$HS_SNAP" = 1 ]; then [ -n "$HS_POS" ] && printf '%s\n' "$HS_POS"; return 0; fi
+  provider getTaskPosition | parse_positions
+}
 task_weight() { task_positions | awk -v p="$1" '$1 == p { print $2; exit }'; }
 installed() { sh_ pm list packages --user "$USER_ID" | grep -q "^package:${1%%/*}$"; }
 requested_orientation() {
@@ -47,7 +97,7 @@ launch() {
   local c="$1"
   case "$c" in */*) ;; *) c=$(sh_ cmd package resolve-activity --brief --user "$USER_ID" -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$c" | tail -1) ;; esac
   sh_ am start -W --user "$USER_ID" -n "$c" 2>&1 | grep -E '^(Status|Error)' | sed "s#^#  launch $c: #" >> "$LOG"
-  sleep 2
+  settle 2
 }
 
 # Read the layout model once
