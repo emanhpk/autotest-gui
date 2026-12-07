@@ -163,6 +163,7 @@ full() {   # <S2|S1S2> <Guide frame "l t r b">: the recorded status and message
     FS=$1 F=$2
     shot_and_snap() { :; }; hs_drop() { :; }; check_reported() { :; }; log() { :; }
     frame() { echo "$F"; }; fullscreen_status() { echo "$FS"; }; record() { echo "$2 $3"; }
+    app_window_size() { echo "${WIN:-}"; }; task_bounds() { echo "${TASK:-}"; }; tda_state() { echo "${TDA:-}"; }
     expect_full Step1 "$1" )
 }
 eq "full S2: exact frame" "$(full S2 "1210 0 3680 850")" "PASS Guide full S2 (x=1210..3680, y=0..850)"
@@ -170,6 +171,17 @@ eq "full S2: 1px off is fine" "$(full S2 "1211 0 3679 850" | cut -d' ' -f1)" PAS
 check "full S2: 20px cut on the right fails" grep -q "^FAIL .*right 20px" <<<"$(full S2 "1210 0 3660 850")"
 check "full S2: 10px cut at the bottom fails" grep -q "^FAIL .*bottom 10px" <<<"$(full S2 "1210 0 3680 840")"
 eq "full S1+S2: whole display" "$(full S1S2 "0 0 3840 850" | cut -d' ' -f1)" PASS
+eq "full S2: window laid out at its shown size" "$(WIN="2470 850" TASK="0 0 2470 850" full S2 "1210 0 3680 850" | cut -d' ' -f1)" PASS
+# the bug of TC_W_1.0.7 / 1.0.9: HomeScreen says S2, the frame is right, but the app is 2490 px wide -> 20 px cut off
+check "full S2: app laid out 20px wider than shown fails" \
+  grep -q "^FAIL .*2490x850 (task frame) but only 2470x850 is shown: 20px" <<<"$(TASK="0 0 2490 850" full S2 "1210 0 3680 850")"
+check "full S2: window frame wider than shown fails" \
+  grep -q "^FAIL .*2490x850 (window frame)" <<<"$(WIN="2490 850" full S2 "1210 0 3680 850")"
+eq "full S2: TDA of SystemUI = S2" "$(TDA="1210 0 3680 850 2470 850" full S2 "1210 0 3680 850" | cut -d' ' -f1)" PASS
+check "full S2: TDA of SystemUI not the Guide's area fails" \
+  grep -q "^FAIL .*SystemUI's TDA x=0..3840" <<<"$(TDA="0 0 3840 850 3840 850" full S2 "1210 0 3680 850")"
+check "full S2: TDA cropped smaller fails" grep -q "^FAIL .*crops the TDA to 2450x850" <<<"$(TDA="1210 0 3680 850 2450 850" full S2 "1210 0 3680 850")"
+eq "full S1+S2: TDA = whole display" "$(TDA="0 0 3840 850 3840 850" full S1S2 "0 0 3840 850" | cut -d' ' -f1)" PASS
 check "full S1+S2: cut inside S2 fails" grep -q "^FAIL .*does not cover S1+S2" <<<"$(full S1S2 "0 0 3660 850")"
 
 # ---- waiting and HomeScreen reads (lib/device.sh) with a fake adb

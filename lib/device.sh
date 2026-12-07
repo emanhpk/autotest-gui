@@ -57,6 +57,25 @@ frame() {
     END { if (f) print l, t, r, b }'
 }
 
+# SystemUI's TaskDisplayArea (the area the app tasks are put in) from its last HmgRootDisplayAreaController log lines:
+# "l t r b crop_w crop_h" (resizeTDA bounds, resizeTDASurface setWindowCrop). Empty when the build does not log it or
+# the log was cleared (logcat -c) since the last resize.
+tda_state() {
+  sh_ logcat -d -s HmgRootDisplayAreaController:D 2>/dev/null | awk '
+    /resizeTDA(Surface)?: (bounds|skip due to same bound)=Rect\(/ {
+      s = $0; sub(/.*Rect\(/, "", s); sub(/\).*/, "", s); gsub(/[,-]/, " ", s); split(s, a, " "); b = a[1] " " a[2] " " a[3] " " a[4] }
+    /setWindowCrop sc=/ { s = $0; sub(/.*sc= */, "", s); split(s, a, " "); cw = a[1]; ch = a[4] }
+    END { if (b != "") print b, cw, ch }'
+}
+
+# Size "w h" the app lays its content out to: the frame of its window in dumpsys window
+app_window_size() {
+  sh_ dumpsys window windows 2>/dev/null | awk -v p=" $1/" '
+    /Window #[0-9]+ Window\{/ { inw = index($0, p) > 0; next }
+    inw && match($0, / frame=\[[-0-9]+,[-0-9]+\]\[[-0-9]+,[-0-9]+\]/) {
+      s = substr($0, RSTART + 7, RLENGTH - 7); gsub(/[][,]/, " ", s); split(s, a, " "); print a[3] - a[1], a[4] - a[2]; exit }'
+}
+
 # Task bounds "l t r b" as reported by dumpsys activity (may be shifted, see header)
 task_bounds() {
   sh_ dumpsys activity activities | awk -v pkg="$1" '

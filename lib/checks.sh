@@ -9,6 +9,25 @@ cells() {   # on-screen width -> cell count
 }
 cell_px() { [ "$1" = 1 ] && echo "$CELL1" || echo "$CELL2"; }
 
+# An app can be shown at the right place and still be cut off: when it is given a bigger size than the area it is shown
+# in (e.g. 2490 px wide in a 2470 px full screen S2), it lays its content out to that size and the part outside is not
+# visible, while HomeScreen and the on-screen frame look right. So the size it lays out to - its window frame
+# (dumpsys window), and its task bounds (dumpsys activity) - must be the size it really has on screen (SurfaceFlinger).
+# Prints why not (nothing when it fits).
+layout_cut() {   # <pkg> <on-screen frame "l t r b">
+  local pkg="$1" l t r b w h s lw lh src
+  read -r l t r b <<<"$2"; w=$((r-l)); h=$((b-t))
+  for src in window task; do
+    if [ "$src" = window ]; then s=$(app_window_size "$pkg"); else s=$(task_bounds "$pkg" | awk 'NF == 4 { print $3 - $1, $4 - $2 }'); fi
+    [ -z "$s" ] && continue
+    read -r lw lh <<<"$s"
+    if ! near "$lw" "$w" "$EDGE" || ! near "$lh" "$h" "$EDGE"; then
+      msg checks.content_cut app "${pkg##*.}" lw "$lw" lh "$lh" w "$w" h "$h" dw $((lw-w)) dh $((lh-h)) src "$src"; echo
+      return
+    fi
+  done
+}
+
 check_reported() {   # warn when dumpsys reports a different position than what is on screen
   local pkg="$1" f t
   f=$(frame "$pkg"); t=$(task_bounds "$pkg"); { [ -z "$f" ] || [ -z "$t" ]; } && return
@@ -43,6 +62,7 @@ _expect_layout() {
       [ "$c" = "$ec" ] || why+=("$(msg checks.width_cells app "${pk##*.}" w "$((r-l))" c "$c" ec "$ec")")
       local w; w=$(task_weight "$pk"); [ -z "$w" ] || [ "$w" = "$ec" ] || why+=("$(msg checks.weight app "${pk##*.}" w "$w" ec "$ec")")
       { [ "$l" -ge $((S2_L-TOL)) ] && [ "$r" -le $((S2_R+TOL)) ]; } || why+=("$(msg checks.outside_s2 app "${pk##*.}" l "$S2_L" r "$S2_R")")
+      local cut; cut=$(layout_cut "$pk" "$fr"); [ -n "$cut" ] && why+=("$cut")
     done
     if [ -n "$pp" ] && [ -n "$d" ] && [ -n "$p" ]; then
       read -r dl _ dr _ <<<"$d"; read -r pl _ pr _ <<<"$p"
@@ -85,6 +105,21 @@ _expect_full() {
   [ -z "$g" ] && { record "$step" FAIL "$(msg checks.guide_not_shown)"; return; }
   read -r gl gt gr gb <<<"$g"
   [ "$fs" = "$want" ] || why+=("$(msg checks.fullscreen_expected fs "$fs" want "$want")")
+  local cut; cut=$(layout_cut "$GUIDE_PKG" "$g"); [ -n "$cut" ] && why+=("$cut")
+  # SystemUI's TaskDisplayArea: a full screen app fills it, so it is the Guide's area, and its window crop is its size
+  local tda xl xt xr xb cw ch; tda=$(tda_state)
+  if [ -n "$tda" ]; then
+    read -r xl xt xr xb cw ch <<<"$tda"
+    log "  TDA (SystemUI): x=$xl..$xr y=$xt..$xb crop=${cw:-?}x${ch:-?}"
+    { near "$xl" "$gl" "$EDGE" && near "$xr" "$gr" "$EDGE" && near "$xt" "$gt" "$EDGE" && near "$xb" "$gb" "$EDGE"; } \
+      || why+=("$(msg checks.tda_frame l "$xl" r "$xr" t "$xt" b "$xb" gl "$gl" gr "$gr" gt "$gt" gb "$gb")")
+    if [ -n "$cw" ] && [ -n "$ch" ]; then
+      { near "$cw" $((xr-xl)) "$EDGE" && near "$ch" $((xb-xt)) "$EDGE"; } \
+        || why+=("$(msg checks.tda_crop cw "$cw" ch "$ch" w $((xr-xl)) h $((xb-xt)))")
+    fi
+  else
+    log "  TDA (SystemUI): $(msg checks.tda_unknown)"
+  fi
   # what is missing on each side compared with the app area S2 (> 0: cut off, < 0: beyond S2)
   local dl=$((gl-S2_L)) dr=$((S2_R-gr)) dt=$((gt-S2_T)) db=$((S2_B-gb))
   if [ "$want" = S2 ]; then

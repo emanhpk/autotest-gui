@@ -27,6 +27,10 @@ checks.guide_not_s2 = Guide x={gl}..{gr} y={gt}..{gb} does not match the app are
 checks.guide_not_s1s2 = Guide x={gl}..{gr} y={gt}..{gb} does not cover S1+S2 (S2={l}..{r}, display 0..{w})
 checks.popup_shown = The safety mode confirmation popup is shown (Full Screen Mode)
 checks.popup_missing = No safety mode popup
+checks.content_cut = {app} lays its content out at {lw}x{lh} ({src} frame) but only {w}x{h} is shown: {dw}px cut off / off horizontally, {dh}px vertically
+checks.tda_frame = SystemUI's TDA x={l}..{r} y={t}..{b} differs from the shown Guide x={gl}..{gr} y={gt}..{gb}
+checks.tda_crop = SystemUI crops the TDA to {cw}x{ch}, not its size {w}x{h}
+checks.tda_unknown = no HmgRootDisplayAreaController log (the build does not write it, or the log was cleared) - TDA not checked
 
 # ---- gestures.sh: taps, swipes, Toast
 gestures.ui_offset = uiautomator is off by {dx},{dy}px -> compensated
