@@ -61,7 +61,7 @@ check "no events without --events" test ! -s "$TMP/ev0.txt"
 # ---- applicability rules (lib/rules.sh) from the YAML metadata
 na() {   # <tc> [VAR=value ...]: prints the N/A reason with a device that has every app (overridable)
   local tc=$1; shift
-  ( . "$GEN"; . "$ROOT/lib/rules.sh"
+  ( . "$GEN"; . "$ROOT/lib/core.sh"; . "$ROOT/lib/rules.sh"; load_strings "$ROOT/lib/strings/${NA_LANG:-vi}.strings"
     installed() { [ "$1" != missing ]; }
     FAMILY=${tc%%_*} PLATFORM=test DRIVE=LHD EV_TYPE=EV BUILD_TYPE=userdebug
     APP1=a/.A AX1=ax1/.A AX2=ax2/.A LAPP=lapp CAM=cam/.C M3P=m3p/.M PHONE=ph VC=vc BTM=bt/.B CALL=call/.C MAN=man/.M
@@ -80,11 +80,50 @@ eq "full S1+S2 on HEV" "$(na W_1.0.5 EV_TYPE=HEV)" ""
 eq "safety popup on HEV" "$(na W_1.0.7 EV_TYPE=HEV)" "xe HEV không có popup safety mode (chỉ EV)"
 eq "dev mode on a user build" "$(na SL_1.0.13 BUILD_TYPE=user)" "build user: lệnh homescreen_dev_mode bị bỏ qua, không ép được fullscreen_available"
 eq "dev mode off TC on a user build" "$(na SL_1.0.18 BUILD_TYPE=user)" ""
+eq "N/A reason in English" "$(NA_LANG=en na W_1.0.3)" "the TC is for RHD, the device is LHD"
 meta() { ( . "$GEN"; . "$ROOT/lib/rules.sh"; "$@" && echo yes || echo no ); }
 eq "touch from needs" "$(meta tc_has W_1.0.13 needs touch)" yes
 eq "no touch" "$(meta tc_has W_1.0.1 needs touch)" no
 eq "first boot start" "$( . "$GEN"; tc_meta SL_1.0.1 start)" first_boot
 eq "camera TC allowed with the camera on" "$( . "$GEN"; tc_meta SL_1.0.38 allows_camera)" true
+
+# ---- texts (lib/strings/*.strings, msg in lib/core.sh)
+got=$("$PY" - "$ROOT" <<'PYEOF'
+import os, re, sys
+root = sys.argv[1]
+def parse(code):
+    d = {}
+    for n, line in enumerate(open(f"{root}/lib/strings/{code}.strings", encoding="utf-8"), 1):
+        line = line.strip()
+        if not line or line.startswith("#"): continue
+        if "=" not in line: print(f"{code}.strings:{n}: no '='"); continue
+        k, v = (p.strip() for p in line.split("=", 1))
+        if k in d: print(f"{code}.strings:{n}: {k} given twice")
+        d[k] = v
+    return d
+vi, en = parse("vi"), parse("en")
+for k in sorted(set(vi) ^ set(en)): print(f"{k}: only in {'vi' if k in vi else 'en'}")
+ph = lambda t: sorted(set(re.findall(r"\{(\w+)\}", t)))
+for k in sorted(set(vi) & set(en)):
+    if ph(vi[k]) != ph(en[k]): print(f"{k}: placeholders {ph(vi[k])} / {ph(en[k])}")
+code = ""
+for d, _, files in os.walk(root):
+    if "/autotest-gui" in d or "/.git" in d or "/tests" in d: continue
+    for f in files:
+        if f.endswith((".sh", ".yaml", ".py")): code += open(os.path.join(d, f), encoding="utf-8").read()
+used = set(re.findall(r"\bmsg ([a-z_]+\.[a-z0-9_.]+)", code)) | set(re.findall(r"""\bT\(["']([a-z_]+\.[a-z0-9_.]+)""", code))
+for k in sorted(used - set(vi)): print(f"{k}: used but not in the strings files")
+for k in sorted(set(vi) - used): print(f"{k}: in the strings files but never used")
+PYEOF
+)
+eq "strings files: same keys and placeholders, every key used" "$got" ""
+got=$( . "$ROOT/lib/core.sh"; printf '%s\n' 'a.b = x {v} \sy\\n\n z\s' '# c' 'k.q=1' > "$TMP/t.strings"; load_strings "$TMP/t.strings"
+  msg a.b v '& \ "$x" {v}'; echo "|$(msg k.q)|$(msg no.such)|" )
+eq "msg fills in and unescapes" "$got" "$(printf '%s\n' 'x & \ "$x" {v}  y\n' ' z |1|no.such|')"
+eq "script errors in English" "$(bash "$ROOT/auto-test.sh" --lang en --video x 2>&1)" "--video must be fail, all or none"
+sed '0,/    requires: \[lapp\]/s//    requirez: [lapp]/' "$ROOT/auto-test.yaml" > "$TMP/bad.yaml"
+"$PY" -I "$ROOT/lib/tc_loader.py" "$TMP/bad.yaml" en >/dev/null 2>"$TMP/err"
+check "loader errors in English" grep -q "key 'requirez' is not valid" "$TMP/err"
 
 # ---- waiting and HomeScreen reads (lib/device.sh) with a fake adb
 dev_env() {   # <body>: lib/device.sh with sh_ answering from $TMP/sf_* (screen) and a fixed HomeScreen state

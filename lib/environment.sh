@@ -4,9 +4,11 @@
 
 ########## Environment check: this computer + the device ##########
 PF_ERR=0; PF_WARN=0
-pf_ok()   { log "  [OK]       $*"; }
-pf_warn() { log "  [CẢNH BÁO] $*"; PF_WARN=$((PF_WARN+1)); }
-pf_err()  { log "  [LỖI]      $*"; PF_ERR=$((PF_ERR+1)); }
+pf_line() { local tag=$1 pad='          '; shift; log "  $tag${pad:${#tag}} $*"; }   # tag padded to 10 characters
+pf_ok()   { pf_line "[OK]" "$@"; }
+pf_info() { pf_line "[INFO]" "$@"; }
+pf_warn() { pf_line "$(msg env.tag_warn)" "$@"; PF_WARN=$((PF_WARN+1)); }
+pf_err()  { pf_line "$(msg env.tag_err)" "$@"; PF_ERR=$((PF_ERR+1)); }
 
 # base64 decode: GNU/Git Bash use -d, old macOS -D
 b64d() { local f=-d; printf 'QQ==' | base64 -d >/dev/null 2>&1 || f=-D; base64 "$f" 2>/dev/null; }
@@ -51,10 +53,10 @@ PKG_MGR=""; for m in apt-get dnf yum pacman zypper brew; do command -v "$m" >/de
 install_hint() {
   case "$(uname -s 2>/dev/null)" in MINGW*|MSYS*|CYGWIN*)
     case "$1" in
-      adb) echo "tải Android SDK Platform-Tools (https://developer.android.com/tools/releases/platform-tools), giải nén, thêm thư mục đó vào PATH" ;;
-      python3) echo "cài Python 3 từ https://www.python.org/downloads/ (tích 'Add python.exe to PATH'), tắt alias 'python' của Microsoft Store" ;;
+      adb) msg env.hint_adb_win; echo ;;
+      python3) msg env.hint_python_win; echo ;;
       pillow) echo "$PY -m pip install --user pillow" ;;
-      *) echo "cài Git for Windows bản đầy đủ (Git Bash có sẵn lệnh $1)" ;;
+      *) msg env.hint_git cmd "$1"; echo ;;
     esac; return ;;
   esac
   case "$1:$PKG_MGR" in
@@ -63,42 +65,42 @@ install_hint() {
     adb:pacman) echo "sudo pacman -S android-tools" ;;
     adb:zypper) echo "sudo zypper install android-tools" ;;
     adb:brew) echo "brew install --cask android-platform-tools" ;;
-    adb:*) echo "tải Android SDK Platform-Tools (https://developer.android.com/tools/releases/platform-tools) và thêm vào PATH" ;;
+    adb:*) msg env.hint_adb; echo ;;
     python3:apt-get) echo "sudo apt-get install -y python3" ;;
     python3:dnf|python3:yum|python3:zypper) echo "sudo $PKG_MGR install -y python3" ;;
     python3:pacman) echo "sudo pacman -S python" ;;
     python3:brew) echo "brew install python" ;;
-    python3:*) echo "cài Python 3 (https://www.python.org/downloads/)" ;;
-    pillow:apt-get) echo "sudo apt-get install -y python3-pil  (hoặc: $PY -m pip install --user pillow)" ;;
+    python3:*) msg env.hint_python; echo ;;
+    pillow:apt-get) msg env.hint_pillow_apt py "$PY"; echo ;;
     pillow:dnf|pillow:yum) echo "sudo $PKG_MGR install -y python3-pillow" ;;
     pillow:pacman) echo "sudo pacman -S python-pillow" ;;
     pillow:zypper) echo "sudo zypper install python3-Pillow" ;;
     pillow:*) echo "$PY -m pip install --user pillow" ;;
     *:apt-get) echo "sudo apt-get install -y coreutils gawk sed grep" ;;
     *:brew) echo "brew install coreutils gawk gnu-sed grep" ;;
-    *) echo "cài gói chứa lệnh $1 (coreutils / awk / sed / grep)" ;;
+    *) msg env.hint_cmd cmd "$1"; echo ;;
   esac
 }
 
 check_host() {
-  log "Kiểm tra máy tính: $(uname -s 2>/dev/null) $(uname -m 2>/dev/null), bash $BASH_VERSION"
+  log "$(msg env.host os "$(uname -s 2>/dev/null)" arch "$(uname -m 2>/dev/null)" bash "$BASH_VERSION")"
   local t
   for t in adb awk sed grep tr od base64 cut head tail sort wc date mkdir; do
-    command -v "$t" >/dev/null 2>&1 || pf_err "thiếu lệnh '$t' -> $(install_hint "$t")"
+    command -v "$t" >/dev/null 2>&1 || pf_err "$(msg env.missing_cmd cmd "$t" hint "$(install_hint "$t")")"
   done
   command -v adb >/dev/null 2>&1 && pf_ok "adb: $(adb version 2>/dev/null | head -1) ($(command -v adb))"
-  if ! command -v "$PY" >/dev/null 2>&1; then pf_err "thiếu Python 3 (dùng để tìm nút, đọc Toast, tạo cử chỉ 3 ngón, viết report) -> $(install_hint python3)"
+  if ! command -v "$PY" >/dev/null 2>&1; then pf_err "$(msg env.missing_python hint "$(install_hint python3)")"
   elif ! "$PY" -c 'import sys; sys.exit(sys.version_info < (3, 6))' >/dev/null 2>&1; then
-    pf_err "'$PY' là $("$PY" --version 2>&1 | head -1), cần Python >= 3.6 -> $(install_hint python3)"
+    pf_err "$(msg env.old_python py "$PY" version "$("$PY" --version 2>&1 | head -1)" hint "$(install_hint python3)")"
   else
     pf_ok "Python: $("$PY" --version 2>&1) ($(command -v "$PY"))"
-    if "$PY" -c 'import PIL' >/dev/null 2>&1; then pf_ok "Pillow (vẽ khung app + lỗi lên ảnh FAIL)"
-    else pf_warn "thiếu Pillow: ảnh FAIL không được vẽ khung/chữ lỗi (test vẫn chạy) -> $(install_hint pillow)"; fi
+    if "$PY" -c 'import PIL' >/dev/null 2>&1; then pf_ok "$(msg env.pillow_ok)"
+    else pf_warn "$(msg env.pillow_missing hint "$(install_hint pillow)")"; fi
   fi
-  [ "$(printf 'QQ==' | b64d)" = A ] || pf_err "lệnh base64 không giải mã được (cần 'base64 -d' hoặc 'base64 -D')"
+  [ "$(printf 'QQ==' | b64d)" = A ] || pf_err "$(msg env.base64)"
   if [ "$VIDEO" != none ]; then
-    if command -v ffmpeg >/dev/null 2>&1; then pf_ok "ffmpeg (ghép video TC dài hơn 180s thành 1 file)"
-    else log "  [INFO]     không có ffmpeg: video TC dài hơn 180s được giữ thành nhiều phần (TC_x.mp4, TC_x_part2.mp4...)"; fi
+    if command -v ffmpeg >/dev/null 2>&1; then pf_ok "$(msg env.ffmpeg_ok)"
+    else pf_info "$(msg env.ffmpeg_missing)"; fi
   fi
 }
 
@@ -110,30 +112,30 @@ check_adb() {
   list=$(adb devices 2>/dev/null | tr -d '\r' | awk 'NR > 1 && NF >= 2 { s = $2; if (s == "no") s = "no_permissions"; print $1, s }')
   if [ -n "$SERIAL" ]; then
     st=$(awk -v s="$SERIAL" '$1 == s { print $2 }' <<<"$list")
-    [ -z "$st" ] && { pf_err "không thấy thiết bị '$SERIAL' (adb devices: $(echo $list))"; return 1; }
+    [ -z "$st" ] && { pf_err "$(msg env.no_serial serial "$SERIAL" list "$(echo $list)")"; return 1; }
   else
     n=$(grep -c . <<<"$list")
-    [ "$n" = 0 ] && { pf_err "không có thiết bị adb nào -> cắm cáp USB (hoặc 'adb connect <ip>:5555') và bật USB debugging"; return 1; }
-    [ "$n" -gt 1 ] && { pf_err "có $n thiết bị adb, chọn một bằng -s SERIAL: $(awk '{printf "%s (%s)  ", $1, $2}' <<<"$list")"; return 1; }
+    [ "$n" = 0 ] && { pf_err "$(msg env.no_device)"; return 1; }
+    [ "$n" -gt 1 ] && { pf_err "$(msg env.many_devices n "$n" list "$(awk '{printf "%s (%s)  ", $1, $2}' <<<"$list")")"; return 1; }
     st=$(awk '{ print $2 }' <<<"$list")
   fi
   case "$st" in
-    device) pf_ok "thiết bị adb: $(awk -v s="$SERIAL" 's == "" || $1 == s { print $1; exit }' <<<"$list")" ;;
-    unauthorized) pf_err "thiết bị chưa cho phép máy này debug -> mở màn hình thiết bị, chấp nhận 'Allow USB debugging' (tích 'Always allow'), rồi chạy lại"; return 1 ;;
-    offline) pf_err "thiết bị offline -> rút/cắm lại cáp, hoặc 'adb kill-server && adb start-server'"; return 1 ;;
-    no_permissions) pf_err "Linux không cho user $(id -un 2>/dev/null) mở USB của thiết bị -> 'sudo apt-get install -y android-sdk-platform-tools-common' (udev rules) hoặc tạo /etc/udev/rules.d/51-android.rules, 'sudo usermod -aG plugdev $(id -un 2>/dev/null)', đăng nhập lại, cắm lại cáp"; return 1 ;;
-    *) pf_err "thiết bị đang ở trạng thái '$st' (cần 'device')"; return 1 ;;
+    device) pf_ok "$(msg env.device serial "$(awk -v s="$SERIAL" 's == "" || $1 == s { print $1; exit }' <<<"$list")")" ;;
+    unauthorized) pf_err "$(msg env.unauthorized)"; return 1 ;;
+    offline) pf_err "$(msg env.offline)"; return 1 ;;
+    no_permissions) pf_err "$(msg env.no_permissions user "$(id -un 2>/dev/null)")"; return 1 ;;
+    *) pf_err "$(msg env.bad_state state "$st")"; return 1 ;;
   esac
 }
 
 # --adb-root: restart adbd as root (userdebug / eng builds only)
 adb_root_if_asked() {
   [ "$ADB_ROOT" = 1 ] || return 0
-  [ "$(sh_ id -u 2>/dev/null)" = 0 ] && { pf_ok "adbd đã chạy với quyền root"; return 0; }
+  [ "$(sh_ id -u 2>/dev/null)" = 0 ] && { pf_ok "$(msg env.root_already)"; return 0; }
   log "  adb root ..."; "${ADB[@]}" root 2>&1 | tr -d '\r' | tee -a "$LOG" >/dev/null
   sleep 2; "${ADB[@]}" wait-for-device; sleep 3
-  if [ "$(sh_ id -u 2>/dev/null)" = 0 ]; then pf_ok "adbd chạy với quyền root"
-  else pf_warn "không chuyển được adbd sang root (bản build user không cho phép) - các TC 3 ngón có thể bị BLOCKED"; fi
+  if [ "$(sh_ id -u 2>/dev/null)" = 0 ]; then pf_ok "$(msg env.root_ok)"
+  else pf_warn "$(msg env.root_failed)"; fi
 }
 
 # 3rd party Map: the default package, or the package of the APK (FakeMap.apk ships its own package name).
@@ -150,14 +152,14 @@ resolve_m3p() {
 # Install an APK when it is needed and its package is missing (prints nothing on success)
 install_apk() {   # <apk> <what>
   local out verify
-  log "  Cài $2: $1"
+  log "  $(msg env.installing what "$2" apk "$1")"
   # "Verify apps over USB" can show a confirmation on the device: switch it off for the install, then restore it
   verify=$(sh_ settings get global verifier_verify_adb_installs 2>/dev/null)
   sh_ settings put global verifier_verify_adb_installs 0 >/dev/null 2>&1
   out=$("${ADB[@]}" install -r -d -g "$1" 2>&1 | tr -d '\r' | tail -1); log "    $out"
   case "$verify" in ''|null) ;; *) sh_ settings put global verifier_verify_adb_installs "$verify" >/dev/null 2>&1 ;; esac
   case "$out" in *Success*) return 0 ;; esac
-  pf_warn "cài $2 thất bại ($out)"; return 1
+  pf_warn "$(msg env.install_failed what "$2" out "$out")"; return 1
 }
 
 # Grant every runtime permission an app requests, so no permission dialog covers the screen during a TC
@@ -167,7 +169,7 @@ grant_runtime_perms() {   # <pkg>
   perms=$(sh_ dumpsys package "${1%%/*}" | awk '/^ *requested permissions:/{f=1; next} f && /:$/{f=0} f && NF {print $1}' | tr '\n' ' ')
   [ -z "${perms// /}" ] && return 0
   sh_ "for p in $perms; do pm grant --user $USER_ID ${1%%/*} \$p >/dev/null 2>&1; done"
-  log "  Cấp quyền runtime cho ${1%%/*}"
+  log "  $(msg env.grant pkg "${1%%/*}")"
 }
 
 # Keep the screen on and unlocked during the run (a sleeping / locked screen breaks screenshots, taps and uiautomator)
@@ -185,57 +187,57 @@ auto_root_for_touch() {
   for t in "${TCS[@]}"; do [ "${t%%_*}" = "$FAMILY" ] && tc_has "$t" needs touch && { need=1; break; }; done
   [ $need = 1 ] && [ "$NO_ADB_ROOT" = 0 ] && [ "$BUILD_TYPE" != user ] || return 0
   touch_ok && return 0
-  if [ "$CHECK_ONLY" = 1 ]; then log "  [INFO]     chưa ghi được vào touchscreen: khi chạy thật script sẽ tự 'adb root' (build $BUILD_TYPE)"; return 0; fi
-  log "Cử chỉ 3 ngón cần root -> tự chuyển adbd sang root"
+  if [ "$CHECK_ONLY" = 1 ]; then pf_info "$(msg env.touch_later build "$BUILD_TYPE")"; return 0; fi
+  log "$(msg env.auto_root)"
   ADB_ROOT=1; adb_root_if_asked; TOUCH_OK=""
 }
 
 check_device() {
-  log "Kiểm tra thiết bị"
+  log "$(msg env.device_check)"
   local uid miss g gp mp
   uid=$(sh_ id -u 2>/dev/null)
-  if [ "$FAMILY" = NONE ]; then pf_err "ro.product.name='$PRODUCT' không phải Connect Wide / Standard / Lite: không có TC nào chạy được"
+  if [ "$FAMILY" = NONE ]; then pf_err "$(msg env.not_connect product "$PRODUCT")"
   else pf_ok "platform $PLATFORM ($PRODUCT), $DRIVE, xe $EV_TYPE, build $BUILD_TYPE, user $USER_ID, adbd uid=$uid"; fi
-  if [ -n "$(sh_ pidof "$HOME_PKG" 2>/dev/null)" ]; then pf_ok "HomeScreen ($HOME_PKG) đang chạy"
-  else pf_err "HomeScreen ($HOME_PKG) không chạy - bật màn hình / đợi thiết bị khởi động xong"; fi
+  if [ -n "$(sh_ pidof "$HOME_PKG" 2>/dev/null)" ]; then pf_ok "$(msg env.home_running pkg "$HOME_PKG")"
+  else pf_err "$(msg env.home_not_running pkg "$HOME_PKG")"; fi
   if [ -n "${CELL1:-}" ] && [ -n "${CELL2:-}" ]; then pf_ok "HomeScreen provider: 1-Cell=${CELL1}px 2-Cell=${CELL2}px"
-  else pf_err "không đọc được getSlotConfig từ $PROVIDER (adb shell không có quyền 'content call' hoặc HomeScreen chưa sẵn sàng)"; fi
-  if [ -n "${S2_L:-}" ]; then pf_ok "vùng app S2: x=$S2_L..$S2_R y=$S2_T..$S2_B (màn hình ${DISP_W}x${DISP_H})"
-  else pf_err "không thấy cửa sổ HomeActivity trên màn hình (màn hình tắt, hoặc app khác đang che toàn màn hình)"; fi
+  else pf_err "$(msg env.no_slot provider "$PROVIDER")"; fi
+  if [ -n "${S2_L:-}" ]; then pf_ok "$(msg env.s2 l "$S2_L" r "$S2_R" t "$S2_T" b "$S2_B" w "$DISP_W" h "$DISP_H")"
+  else pf_err "$(msg env.no_home_activity)"; fi
   miss=$(sh_ 'for t in am pm cmd content input uiautomator screencap dumpsys getevent sendevent; do command -v $t >/dev/null 2>&1 || echo $t; done' | tr '\n' ' ')
-  [ -z "${miss// /}" ] && pf_ok "lệnh trên thiết bị: am pm cmd content input uiautomator screencap dumpsys getevent sendevent" \
-    || pf_err "thiết bị thiếu lệnh: $miss"
+  [ -z "${miss// /}" ] && pf_ok "$(msg env.device_cmds)" \
+    || pf_err "$(msg env.device_missing_cmds cmds "$miss")"
   if [ "$VIDEO" != none ]; then
-    sh_ 'command -v screenrecord >/dev/null 2>&1 && echo ok' | grep -q ok && pf_ok "screenrecord (video từng TC)" \
-      || pf_warn "thiết bị không có screenrecord -> không có video (dùng --video none để tắt cảnh báo)"
+    sh_ 'command -v screenrecord >/dev/null 2>&1 && echo ok' | grep -q ok && pf_ok "$(msg env.screenrecord_ok)" \
+      || pf_warn "$(msg env.screenrecord_missing)"
   fi
-  sh_ 'touch /sdcard/.tc_w && rm /sdcard/.tc_w && echo ok' | grep -q ok && pf_ok "ghi được /sdcard (ảnh chụp, uiautomator, video)" \
-    || pf_err "không ghi được /sdcard -> không chụp ảnh / dump UI / quay video được"
-  sh_ 'touch /data/local/tmp/.tc_w && rm /data/local/tmp/.tc_w && echo ok' | grep -q ok && pf_ok "ghi được /data/local/tmp (script cử chỉ 3 ngón)" \
-    || pf_warn "không ghi được /data/local/tmp -> các TC 3 ngón sẽ BLOCKED"
-  if touch_ok; then pf_ok "ghi được sự kiện vào touchscreen $TOUCH_DEV (cử chỉ 3 ngón)"
-  elif [ "$BUILD_TYPE" = user ]; then pf_warn "không ghi được vào $TOUCH_DEV và build user không có adb root -> các TC 3 ngón sẽ BLOCKED"
-  elif [ "$CHECK_ONLY" = 1 ] && [ "$NO_ADB_ROOT" = 0 ]; then log "  [INFO]     chưa ghi được vào $TOUCH_DEV - khi chạy thật script tự 'adb root' nếu có TC 3 ngón"
-  else pf_warn "không ghi được vào $TOUCH_DEV kể cả sau adb root -> các TC 3 ngón sẽ BLOCKED"; fi
-  [ "$BUILD_TYPE" = user ] && pf_warn "build user: lệnh homescreen_dev_mode bị bỏ qua -> TC full screen (trừ SL_1.0.18-20) sẽ N/A"
+  sh_ 'touch /sdcard/.tc_w && rm /sdcard/.tc_w && echo ok' | grep -q ok && pf_ok "$(msg env.sdcard_ok)" \
+    || pf_err "$(msg env.sdcard_bad)"
+  sh_ 'touch /data/local/tmp/.tc_w && rm /data/local/tmp/.tc_w && echo ok' | grep -q ok && pf_ok "$(msg env.tmp_ok)" \
+    || pf_warn "$(msg env.tmp_bad)"
+  if touch_ok; then pf_ok "$(msg env.touch_ok dev "$TOUCH_DEV")"
+  elif [ "$BUILD_TYPE" = user ]; then pf_warn "$(msg env.touch_user dev "$TOUCH_DEV")"
+  elif [ "$CHECK_ONLY" = 1 ] && [ "$NO_ADB_ROOT" = 0 ]; then pf_info "$(msg env.touch_later_dev dev "$TOUCH_DEV")"
+  else pf_warn "$(msg env.touch_bad dev "$TOUCH_DEV")"; fi
+  [ "$BUILD_TYPE" = user ] && pf_warn "$(msg env.user_build)"
   if sh_ dumpsys activity service CarService 2>&1 | head -3 | grep -qi 'no services\|not found\|bad activity'; then
-    pf_warn "không thấy CarService -> không giả lập được gear / safety mode (TC full screen, camera)"
-  else pf_ok "CarService (giả lập gear / safety mode qua inject-vhal-event)"; fi
+    pf_warn "$(msg env.no_carservice)"
+  else pf_ok "$(msg env.carservice_ok)"; fi
   # apps shipped next to the script
   g=${APK:-$GUIDE_APK_DEFAULT}
-  if installed "$GUIDE_PKG"; then pf_ok "HomeScreenGuide ($GUIDE_PKG) đã cài"
+  if installed "$GUIDE_PKG"; then pf_ok "$(msg env.guide_installed pkg "$GUIDE_PKG")"
   elif [ -f "$g" ]; then
     gp=$(apk_package "$g")
-    if [ "$gp" = "$GUIDE_PKG" ]; then pf_ok "HomeScreenGuide chưa cài - sẽ tự cài từ $g khi chạy TC full screen"
-    else pf_warn "$g có package '${gp:-?}', không phải $GUIDE_PKG -> TC full screen sẽ BLOCKED"; fi
-  else pf_warn "chưa cài HomeScreenGuide và không có $g -> TC full screen sẽ BLOCKED"; fi
-  if [ "$M3P_APK_GIVEN" = 0 ] && installed "${M3P_DEFAULT%%/*}"; then pf_ok "3rd party Map (${M3P_DEFAULT%%/*}) đã cài"
+    if [ "$gp" = "$GUIDE_PKG" ]; then pf_ok "$(msg env.guide_will_install apk "$g")"
+    else pf_warn "$(msg env.guide_wrong_pkg apk "$g" pkg "${gp:-?}" want "$GUIDE_PKG")"; fi
+  else pf_warn "$(msg env.guide_missing apk "$g")"; fi
+  if [ "$M3P_APK_GIVEN" = 0 ] && installed "${M3P_DEFAULT%%/*}"; then pf_ok "$(msg env.m3p_installed pkg "${M3P_DEFAULT%%/*}")"
   elif [ -f "${M3P_APK:-$M3P_APK_DEFAULT}" ]; then
     mp=$(apk_package "${M3P_APK:-$M3P_APK_DEFAULT}")
-    if [ -z "$mp" ]; then pf_warn "không đọc được package trong ${M3P_APK:-$M3P_APK_DEFAULT}"
-    elif [ "$M3P_APK_GIVEN" = 1 ]; then pf_ok "3rd party Map: $mp - cài (đè) từ $M3P_APK khi chạy W_1.0.38 / SL_1.0.47"
-    elif installed "$mp"; then pf_ok "3rd party Map đã cài: $mp (từ ${M3P_APK:-$M3P_APK_DEFAULT})"
-    else pf_ok "3rd party Map chưa cài - sẽ tự cài $mp từ ${M3P_APK:-$M3P_APK_DEFAULT} khi chạy W_1.0.38 / SL_1.0.47"; fi
-    [ -n "$mp" ] && [ "$mp" != "${M3P_DEFAULT%%/*}" ] && log "             (package trong APK là $mp, khác mặc định ${M3P_DEFAULT%%/*} - script dùng $mp)"
-  else pf_warn "không có 3rd party Map (${M3P_APK:-$M3P_APK_DEFAULT}) -> W_1.0.38 / SL_1.0.47 sẽ N/A"; fi
+    if [ -z "$mp" ]; then pf_warn "$(msg env.m3p_unreadable apk "${M3P_APK:-$M3P_APK_DEFAULT}")"
+    elif [ "$M3P_APK_GIVEN" = 1 ]; then pf_ok "$(msg env.m3p_reinstall pkg "$mp" apk "$M3P_APK")"
+    elif installed "$mp"; then pf_ok "$(msg env.m3p_installed_from pkg "$mp" apk "${M3P_APK:-$M3P_APK_DEFAULT}")"
+    else pf_ok "$(msg env.m3p_will_install pkg "$mp" apk "${M3P_APK:-$M3P_APK_DEFAULT}")"; fi
+    [ -n "$mp" ] && [ "$mp" != "${M3P_DEFAULT%%/*}" ] && log "             $(msg env.m3p_other_pkg pkg "$mp" default "${M3P_DEFAULT%%/*}")"
+  else pf_warn "$(msg env.m3p_missing apk "${M3P_APK:-$M3P_APK_DEFAULT}")"; fi
 }

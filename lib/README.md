@@ -18,6 +18,19 @@ to `LIB` in `autotest-gui/src/assets.rs`. A GUI test fails when the two lists di
 The GUI reads the machine-readable `--events` lines (`@event {json}`), never the log text. The events are listed
 in `auto-test.sh --help` and parsed in `autotest-gui/src/events.rs`.
 
+## Texts
+
+The log, the step results (and so `report.html`) and the errors are in the language given with `--lang vi|en`
+(default `vi`; the GUI passes its own). The texts are in `strings/vi.strings` and `strings/en.strings`, one
+`key = text` line each (`{name}` placeholders, `\n`, `\s`, `\\`), the same format as the GUI's:
+
+- bash: `msg <key> [name value]...` prints the text (`lib/core.sh`; `load_strings` reads the file without Python or
+  associative arrays, so bash 3.2 works);
+- `tc_loader.py`: `T("<key>", name=value)`, the language comes as its second argument.
+
+Both files must have the same keys and placeholders, and every key must be used: `tests/script-tests.sh` checks it.
+Device data (package names, frames), the step titles of `auto-test.yaml` and `report.html`'s headings stay in English.
+
 ## Speed
 
 Most of a run is waiting for the device, so the driver layer waits as little as it safely can:

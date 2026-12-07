@@ -49,7 +49,7 @@ reset_W() {
     m=$(frame "$MAP_PKG"); ol=$(frame "$o"); ml=${m%% *}; ol=${ol%% *}
     if [ -n "$ml" ] && [ -n "$ol" ]; then
       if { [ "$DRIVE" = LHD ] && [ "$ml" -gt "$ol" ]; } || { [ "$DRIVE" = RHD ] && [ "$ml" -lt "$ol" ]; }; then
-        log "  Map đang ở sai phía tài xế -> swap lại"
+        log "  $(msg state.map_wrong_side)"
         swipe3 "$MAP_PKG" $([ "$DRIVE" = LHD ] && echo left || echo right) >/dev/null
       fi
     fi
@@ -70,7 +70,7 @@ reset_SL() {
   if [ "$(task_positions | wc -l)" -lt 2 ]; then pull_edge_bar "${APP1%%/*}"; hs_snap; fi
   local pos; pos=$(task_positions | tr '\n' ' ')
   if [ "$(task_weight "$MAP_PKG")" != 1 ] || [ "$(task_weight "${APP1%%/*}")" != 1 ]; then
-    hs_drop; log "  không dựng được trạng thái App 1 1-Cell + Map 1-Cell (tasks: $pos)"; return 1
+    hs_drop; log "  $(msg state.cannot_set_up_sl tasks "$pos")"; return 1
   fi
   hs_drop
   log "  Initial: ${APP1%%/*} 1-Cell + $MAP_PKG 1-Cell"

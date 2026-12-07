@@ -2,14 +2,43 @@
 
 Output: one tc_<arg>() function per test case, W_TCS / SL_TCS (run order) and tc_meta <tc> <field> (drive, requires,
 needs, start, allows_camera - see the top of auto-test.yaml).
-Usage: python3 -I tc_loader.py FILE
+Usage: python3 -I tc_loader.py FILE [LANG]   (LANG: vi (default) or en, the language of the error messages)
 """
-import re, sys
+import os, re, sys
 
 # Reads the subset of YAML the file uses (no PyYAML needed): mappings, "- " lists, [a, b] lists, plain / 'single' /
 # "double" quoted scalars, | and |- blocks, # comments. Errors: "file:line: message" on stderr, exit code 1.
 
 PATH = sys.argv[1]
+LANG = sys.argv[2] if len(sys.argv) > 2 else "vi"
+
+
+def _strings(lang):
+    """lib/strings/<lang>.strings: "key = text" lines (escapes \\n \\t \\s \\\\), as auto-test.sh reads them."""
+    table = {}
+    try:
+        lines = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "strings", lang + ".strings"), encoding="utf-8").read().splitlines()
+    except OSError:
+        return table
+    for line in lines:
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, text = (p.strip() for p in line.split("=", 1))
+        text = re.sub(r"\\(.)", lambda m: {"n": "\n", "t": "\t", "s": " ", "\\": "\\"}.get(m.group(1), m.group(0)), text)
+        table[key] = text
+    return table
+
+
+STRINGS = _strings(LANG)
+
+
+def T(key, **args):
+    """The text of <key> in LANG with its {name} placeholders filled in."""
+    text = STRINGS.get(key, key)
+    for name, value in args.items():
+        text = text.replace("{" + name + "}", str(value))
+    return text
 
 
 class Err(Exception):
@@ -58,9 +87,9 @@ def load(text):
     def scalar(s, no):
         s = s.strip()
         if s.startswith("'"):
-            if not s.endswith("'") or len(s) < 2: raise Err(f"{no}: thiếu dấu ' đóng chuỗi")
+            if not s.endswith("'") or len(s) < 2: raise Err(f"{no}: " + T("loader.no_closing_single"))
             body = s[1:-1]
-            if re.search(r"(?<!')'(?!')", body.replace("''", "")): raise Err(f"{no}: dấu ' trong chuỗi '...' phải viết thành ''")
+            if re.search(r"(?<!')'(?!')", body.replace("''", "")): raise Err(f"{no}: " + T("loader.single_in_single"))
             return body.replace("''", "'")
         if s.startswith('"'):
             out, i = [], 1
@@ -68,15 +97,15 @@ def load(text):
             while i < len(s):
                 c = s[i]
                 if c == "\\" and i + 1 < len(s):
-                    if s[i + 1] not in esc: raise Err(f'{no}: chuỗi "..." không hỗ trợ \\{s[i + 1]} (dùng chuỗi \'...\')')
+                    if s[i + 1] not in esc: raise Err(f"{no}: " + T("loader.bad_escape", esc=s[i + 1]))
                     out.append(esc[s[i + 1]]); i += 2; continue
                 if c == '"':
-                    if s[i + 1:].strip(): raise Err(f"{no}: có ký tự sau dấu \" đóng chuỗi")
+                    if s[i + 1:].strip(): raise Err(f"{no}: " + T("loader.after_double"))
                     return "".join(out)
                 out.append(c); i += 1
-            raise Err(f'{no}: thiếu dấu " đóng chuỗi')
+            raise Err(f"{no}: " + T("loader.no_closing_double"))
         if s.startswith("[") :
-            if not s.endswith("]"): raise Err(f"{no}: danh sách [..] phải nằm trên một dòng")
+            if not s.endswith("]"): raise Err(f"{no}: " + T("loader.list_one_line"))
             inner = s[1:-1].strip()
             if not inner: return []
             items, cur, q = [], "", None
@@ -93,7 +122,7 @@ def load(text):
             items.append(cur)
             return [Node(scalar(x, no), no) for x in items]
         if s in ("~", "null"): return None
-        if s.startswith(("{", "&", "*", "!", ">", "|")): raise Err(f"{no}: cú pháp YAML không hỗ trợ: {s[:20]}")
+        if s.startswith(("{", "&", "*", "!", ">", "|")): raise Err(f"{no}: " + T("loader.unsupported", text=s[:20]))
         return s
 
     def block_scalar(ind, mode, no):
@@ -106,7 +135,7 @@ def load(text):
             li = len(r) - len(r.lstrip(" "))
             if li <= ind: break
             if content_ind is None: content_ind = li
-            if li < content_ind: raise Err(f"{n}: thụt lề trong khối | không đều")
+            if li < content_ind: raise Err(f"{n}: " + T("loader.block_indent"))
             out.append(r[content_ind:]); pos[0] += 1
         while out and out[-1] == "": out.pop()
         text = "\n".join(out)
@@ -136,7 +165,7 @@ def load(text):
             while True:
                 l = peek()
                 if not l or l[0] < ind: break
-                if l[0] > ind: raise Err(f"{l[2]}: thụt lề sai")
+                if l[0] > ind: raise Err(f"{l[2]}: " + T("loader.bad_indent"))
                 if not (l[1] == "-" or l[1].startswith("- ")): break
                 rest = l[1][1:].strip()
                 no = l[2]
@@ -157,18 +186,18 @@ def load(text):
         while True:
             l = peek()
             if not l or l[0] < ind: break
-            if l[0] > ind: raise Err(f"{l[2]}: thụt lề sai")
+            if l[0] > ind: raise Err(f"{l[2]}: " + T("loader.bad_indent"))
             if l[1] == "-" or l[1].startswith("- "): break
             m = KEY.match(strip_comment(l[1]))
-            if not m: raise Err(f"{l[2]}: cần dạng 'khoá: giá trị': {l[1][:40]}")
+            if not m: raise Err(f"{l[2]}: " + T("loader.need_key", text=l[1][:40]))
             k = m.group(1)
-            if k in d: raise Err(f"{l[2]}: khoá '{k}' bị lặp")
+            if k in d: raise Err(f"{l[2]}: " + T("loader.dup_key", k=k))
             d[k] = value_after(m.group(2), ind, l[2])
         return Node(d, first[2])
 
-    if peek() is None: raise Err("1: file rỗng")
+    if peek() is None: raise Err("1: " + T("loader.empty"))
     root = block(peek()[0])
-    if peek() is not None: raise Err(f"{peek()[2]}: thụt lề sai")
+    if peek() is not None: raise Err(f"{peek()[2]}: " + T("loader.bad_indent"))
     return root
 
 
@@ -179,10 +208,10 @@ def text_list(node, what):
     if isinstance(node.v, list):
         out = []
         for it in node.v:
-            if not isinstance(it.v, str): raise Err(f"{it.line}: mỗi dòng của '{what}' phải là một chuỗi lệnh")
+            if not isinstance(it.v, str): raise Err(f"{it.line}: " + T("loader.line_not_cmd", what=what))
             out.append(it.v)
         return out
-    raise Err(f"{node.line}: '{what}' phải là chuỗi hoặc danh sách chuỗi")
+    raise Err(f"{node.line}: " + T("loader.not_str_list", what=what))
 
 
 def sq(s):
@@ -201,11 +230,11 @@ STARTS = {"default", "first_boot"}
 def word_list(node, what, allowed):
     """[a, b] of known words -> "a b" (empty when missing)"""
     if node is None or node.v is None: return ""
-    if not isinstance(node.v, list): raise Err(f"{node.line}: '{what}' phải là danh sách [a, b]")
+    if not isinstance(node.v, list): raise Err(f"{node.line}: " + T("loader.not_list", what=what))
     words = []
     for it in node.v:
         if not isinstance(it.v, str) or it.v not in allowed:
-            raise Err(f"{it.line}: '{what}' không có giá trị '{it.v}' (dùng: {', '.join(sorted(allowed))})")
+            raise Err(f"{it.line}: " + T("loader.bad_value", what=what, v=it.v, allowed=', '.join(sorted(allowed))))
         if it.v not in words: words.append(it.v)
     return " ".join(words)
 STEP_KEYS = {"action", "run", "checks", "step"}
@@ -213,53 +242,53 @@ STEP_KEYS = {"action", "run", "checks", "step"}
 
 def compile_(root):
     if not isinstance(root.v, dict) or "test_cases" not in root.v:
-        raise Err("1: thiếu khoá 'test_cases:'")
+        raise Err("1: " + T("loader.no_test_cases"))
     tcs = root.v["test_cases"]
-    if not isinstance(tcs.v, list) or not tcs.v: raise Err(f"{tcs.line}: 'test_cases' phải là danh sách test case")
+    if not isinstance(tcs.v, list) or not tcs.v: raise Err(f"{tcs.line}: " + T("loader.tcs_not_list"))
     out, fam, meta, seen = [], {"W": [], "SL": []}, [], {}
     for tc in tcs.v:
-        if not isinstance(tc.v, dict): raise Err(f"{tc.line}: mỗi test case phải có dạng '- id: ...'")
+        if not isinstance(tc.v, dict): raise Err(f"{tc.line}: " + T("loader.tc_form"))
         d = tc.v
         for k in d:
-            if k not in TC_KEYS: raise Err(f"{d[k].line}: khoá '{k}' không hợp lệ (dùng: {', '.join(sorted(TC_KEYS))})")
-        if "id" not in d or not isinstance(d["id"].v, str): raise Err(f"{tc.line}: test case thiếu 'id'")
+            if k not in TC_KEYS: raise Err(f"{d[k].line}: " + T("loader.bad_key", k=k, allowed=', '.join(sorted(TC_KEYS))))
+        if "id" not in d or not isinstance(d["id"].v, str): raise Err(f"{tc.line}: " + T("loader.no_id"))
         tid = d["id"].v
         arg = d["arg"].v if "arg" in d else re.sub(r"^TC_", "", tid)
         if not isinstance(arg, str) or not re.match(r"^(W|SL)_[0-9][0-9.]*$", arg):
-            raise Err(f"{tc.line}: '{tid}': arg phải có dạng W_1.0.x hoặc SL_1.0.x (hoặc id TC_W_1.0.x)")
-        if "arg" in d and tid != "TC_" + arg: raise Err(f"{tc.line}: id '{tid}' không khớp với arg '{arg}' (id phải là TC_{arg})")
-        if arg in seen: raise Err(f"{tc.line}: '{tid}' trùng với test case ở dòng {seen[arg]}")
+            raise Err(f"{tc.line}: " + T("loader.bad_arg", tid=tid))
+        if "arg" in d and tid != "TC_" + arg: raise Err(f"{tc.line}: " + T("loader.id_arg", tid=tid, arg=arg))
+        if arg in seen: raise Err(f"{tc.line}: " + T("loader.dup_tc", tid=tid, line=seen[arg]))
         seen[arg] = tc.line
         platform = d["platform"].v if "platform" in d else arg.split("_")[0]
-        if platform != arg.split("_")[0]: raise Err(f"{d['platform'].line}: platform '{platform}' không khớp với '{arg}'")
+        if platform != arg.split("_")[0]: raise Err(f"{d['platform'].line}: " + T("loader.platform", platform=platform, arg=arg))
         drive = (d["drive"].v if "drive" in d else "LHD/RHD") or "LHD/RHD"
-        if drive not in ("LHD", "RHD", "LHD/RHD"): raise Err(f"{d['drive'].line}: drive phải là LHD, RHD hoặc LHD/RHD")
+        if drive not in ("LHD", "RHD", "LHD/RHD"): raise Err(f"{d['drive'].line}: " + T("loader.drive"))
         if drive != "LHD/RHD": meta.append((arg, "drive", drive))
         for key, allowed in (("requires", REQUIRES), ("needs", NEEDS)):
             words = word_list(d.get(key), key, allowed)
             if words: meta.append((arg, key, words))
         start = d["start"].v if "start" in d else "default"
-        if start not in STARTS: raise Err(f"{d['start'].line}: start phải là {' hoặc '.join(sorted(STARTS))}")
+        if start not in STARTS: raise Err(f"{d['start'].line}: " + T("loader.start", values=T('loader.or').join(sorted(STARTS))))
         if start != "default": meta.append((arg, "start", start))
         cam = d["allows_camera"].v if "allows_camera" in d else "false"
-        if cam not in ("true", "false"): raise Err(f"{d['allows_camera'].line}: allows_camera phải là true hoặc false")
+        if cam not in ("true", "false"): raise Err(f"{d['allows_camera'].line}: " + T("loader.allows_camera"))
         if cam == "true": meta.append((arg, "allows_camera", "true"))
         steps = d.get("steps")
         if steps is None or not isinstance(steps.v, list) or not steps.v:
-            raise Err(f"{tc.line}: '{tid}' thiếu 'steps' (danh sách bước)")
+            raise Err(f"{tc.line}: " + T("loader.no_steps", tid=tid))
         fam[platform].append(arg)
         fn = "tc_" + arg.replace(".", "_")
         b = [f"# yaml:{tc.line} TC_{arg}", f"{fn}() {{", "  local __yt_n"]
         b += text_list(d.get("setup"), "setup")
         for st in steps.v:
-            if not isinstance(st.v, dict): raise Err(f"{st.line}: mỗi bước phải là mapping (action / run / checks)")
+            if not isinstance(st.v, dict): raise Err(f"{st.line}: " + T("loader.step_form"))
             s = st.v
             for k in s:
-                if k not in STEP_KEYS: raise Err(f"{s[k].line}: khoá '{k}' không hợp lệ trong bước (dùng: action, run, checks, step)")
+                if k not in STEP_KEYS: raise Err(f"{s[k].line}: " + T("loader.bad_step_key", k=k))
             action = s["action"].v if "action" in s else None
-            if action is not None and not isinstance(action, str): raise Err(f"{s['action'].line}: action phải là chuỗi")
+            if action is not None and not isinstance(action, str): raise Err(f"{s['action'].line}: " + T("loader.action_str"))
             run, checks = text_list(s.get("run"), "run"), text_list(s.get("checks"), "checks")
-            if action is None and not run and not checks: raise Err(f"{st.line}: bước rỗng")
+            if action is None and not run and not checks: raise Err(f"{st.line}: " + T("loader.empty_step"))
             b.append(f"# yaml:{st.line} TC_{arg}")
             if action is not None:
                 b.append(f'log "{action}"')
@@ -296,7 +325,7 @@ try:
     try:
         text = open(PATH, encoding="utf-8-sig").read()
     except OSError as e:
-        raise Err(f"0: không đọc được file: {e.strerror}")
+        raise Err("0: " + T("loader.unreadable", err=e.strerror))
     sys.stdout.write(compile_(load(text)))
 except Err as e:
     no, _, msg = str(e).partition(": ")

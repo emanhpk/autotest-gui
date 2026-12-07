@@ -23,24 +23,24 @@ expect_wbar() {
   local step="$1" want="$2" side="${3:-}" b l r c
   b=$(wbar_bounds)
   if [ "$b" = "?" ]; then
-    record "$step.wbar" BLOCKED "không đo được Window bar: vùng app S2 ($S2_L..$S2_R) phủ hết chiều ngang ${DISP_W}px, không có chỗ chạm an toàn ngoài app"
+    record "$step.wbar" BLOCKED "$(msg helpers.wbar_unmeasurable l "$S2_L" r "$S2_R" w "$DISP_W")"
     return
   fi
   if [ "$want" = none ]; then
-    if [ -z "$b" ]; then record "$step.wbar" PASS "Window bar không hiển thị"; else record "$step.wbar" FAIL "Window bar đang hiển thị (x=${b/ /..}), mong đợi không có"; fi
+    if [ -z "$b" ]; then record "$step.wbar" PASS "$(msg helpers.wbar_none)"; else record "$step.wbar" FAIL "$(msg helpers.wbar_shown x "${b/ /..}")"; fi
     return
   fi
-  if [ -z "$b" ]; then record "$step.wbar" FAIL "không thấy Window bar"; return; fi
+  if [ -z "$b" ]; then record "$step.wbar" FAIL "$(msg helpers.wbar_missing)"; return; fi
   read -r l r <<<"$b"; c=$(((l+r)/2))
   case "$want" in
     middle)
-      if near "$c" $(((S2_L+S2_R)/2)) $((TOL+BARW)); then record "$step.wbar" PASS "Window bar ở giữa hai app (x=$l..$r)"
-      else record "$step.wbar" FAIL "Window bar x=$l..$r không nằm giữa hai app (giữa vùng S2 là $(((S2_L+S2_R)/2)))"; fi ;;
+      if near "$c" $(((S2_L+S2_R)/2)) $((TOL+BARW)); then record "$step.wbar" PASS "$(msg helpers.wbar_middle l "$l" r "$r")"
+      else record "$step.wbar" FAIL "$(msg helpers.wbar_not_middle l "$l" r "$r" c "$(((S2_L+S2_R)/2))")"; fi ;;
     edge)
       if [ "$side" = left ]; then
-        if [ "$c" -lt $(((S2_L+S2_R)/2-TOL-BARW)) ]; then record "$step.wbar" PASS "Window bar ở cạnh trái (x=$l..$r)"; else record "$step.wbar" FAIL "Window bar x=$l..$r không ở cạnh trái"; fi
+        if [ "$c" -lt $(((S2_L+S2_R)/2-TOL-BARW)) ]; then record "$step.wbar" PASS "$(msg helpers.wbar_left l "$l" r "$r")"; else record "$step.wbar" FAIL "$(msg helpers.wbar_not_left l "$l" r "$r")"; fi
       else
-        if [ "$c" -gt $(((S2_L+S2_R)/2+TOL+BARW)) ]; then record "$step.wbar" PASS "Window bar ở cạnh phải (x=$l..$r)"; else record "$step.wbar" FAIL "Window bar x=$l..$r không ở cạnh phải"; fi
+        if [ "$c" -gt $(((S2_L+S2_R)/2+TOL+BARW)) ]; then record "$step.wbar" PASS "$(msg helpers.wbar_right l "$l" r "$r")"; else record "$step.wbar" FAIL "$(msg helpers.wbar_not_right l "$l" r "$r")"; fi
       fi ;;
   esac
 }
@@ -61,11 +61,11 @@ other_pkg() { task_positions | awk -v p="$MAP_PKG" '$1 != p { print $1; exit }';
 tap_window_bar() {   # <other pkg>: tap in the gap between Map and the other app
   local m g ml mr gl gr x y
   m=$(frame "$MAP_PKG"); g=$(frame "$1")
-  { [ -z "$m" ] || [ -z "$g" ]; } && { log "  không tap được Window bar: Map/$1 không hiển thị"; return 1; }
+  { [ -z "$m" ] || [ -z "$g" ]; } && { log "  $(msg helpers.cannot_tap_wbar app "$1")"; return 1; }
   read -r ml _ mr _ <<<"$m"; read -r gl _ gr _ <<<"$g"
   if [ "$mr" -le "$gl" ]; then x=$(((mr+gl)/2)); else x=$(((gr+ml)/2)); fi
   y=$(((S2_T+S2_B)/2)); sh_ input tap "$x" "$y"
-  log "  tap Window bar tại ($x,$y)"; settle 3
+  log "  $(msg helpers.tap_wbar x "$x" y "$y")"; settle 3
 }
 
 # App 1 on the driver side + Map on the other side; <cells> = App 1 cells at start (Map has the rest)
@@ -79,7 +79,7 @@ w_resize_setup() {   # <app cells 1|2>
 # "Vehicle first boots": same reset as tests/automation/run_w.sh (force-stop HomeScreen, let it start again)
 FRESH_BOOT=0   # 1 = reset_SL_boot has just done a first boot for this TC: the TC's own first_boot reuses it
 first_boot() {
-  if [ "$FRESH_BOOT" = 1 ]; then FRESH_BOOT=0; log "  first boot: vừa thực hiện khi reset, dùng lại ($(task_positions | tr '\n' ' '))"; return; fi
+  if [ "$FRESH_BOOT" = 1 ]; then FRESH_BOOT=0; log "  $(msg helpers.first_boot_reused tasks "$(task_positions | tr '\n' ' ')")"; return; fi
   sh_ am force-stop "$HOME_PKG"
   local i need=2; [ "$FAMILY" = SL ] && need=1
   if [ "$FIXED_WAITS" = 1 ]; then
@@ -125,14 +125,14 @@ expect_camera_3cell() {
   [ -n "${CAM:-}" ] && c="${CAM%%/*}"
   for i in 1 2 3; do f=$(frame "$c"); [ -z "$f" ] && f=$(camera_overlay_frame); [ -n "$f" ] && break; sleep 1.5; done
   shot "$step"
-  if [ -z "$f" ]; then record "$step" BLOCKED "Camera không lên màn hình (máy không bật được Camera)"; return 1; fi
+  if [ -z "$f" ]; then record "$step" BLOCKED "$(msg helpers.camera_not_shown)"; return 1; fi
   read -r l _ r _ <<<"$f"; cw=$((r-l))
   if [ "$want" = 2 ]; then
-    if [ "$(cells "$cw")" = 2 ]; then record "$step" PASS "Camera 2-Cell (x=$l..$r)"; else record "$step" FAIL "Camera x=$l..$r (rộng ${cw}px), mong đợi 2-Cell"; fi
+    if [ "$(cells "$cw")" = 2 ]; then record "$step" PASS "Camera 2-Cell (x=$l..$r)"; else record "$step" FAIL "$(msg helpers.camera_not_2 l "$l" r "$r" w "$cw")"; fi
     return
   fi
   if [ "$(cells "$cw")" = 3 ] && near "$l" "$S2_L" $((TOL+BARW)); then record "$step" PASS "Camera 3-Cell (x=$l..$r)"
-  else record "$step" FAIL "Camera x=$l..$r (rộng ${cw}px), mong đợi phủ vùng S2 $S2_L..$S2_R (3-Cell)"; fi
+  else record "$step" FAIL "$(msg helpers.camera_not_3 l "$l" r "$r" w "$cw" sl "$S2_L" sr "$S2_R")"; fi
 }
 close_camera() {
   vhal $P_GEAR 0 0
@@ -145,7 +145,7 @@ close_camera() {
   fi
   sleep 2
 }
-ensure_camera_off() { [ -n "$(camera_overlay_frame)" ] && { log "  Camera đang bật -> đóng Camera trước khi chạy TC"; close_camera; }; }
+ensure_camera_off() { [ -n "$(camera_overlay_frame)" ] && { log "  $(msg helpers.camera_on)"; close_camera; }; }
 
 # Guide replaces App 1 on the passenger side: Map 1-Cell (driver) + Guide 1-Cell (passenger)
 sl_open_guide() { launch "$GUIDE_PKG"; expect_layout "$1" "$MAP_PKG" 1 "$GUIDE_PKG" 1; }

@@ -14,8 +14,8 @@ check_reported() {   # warn when dumpsys reports a different position than what 
   f=$(frame "$pkg"); t=$(task_bounds "$pkg"); { [ -z "$f" ] || [ -z "$t" ]; } && return
   read -r fl _ fr _ <<<"$f"; read -r tl _ tr _ <<<"$t"
   if ! near "$fl" "$tl" || ! near "$fr" "$tr"; then
-    log "  WARNING: dumpsys báo $pkg ở x=$tl..$tr nhưng trên màn hình ở x=$fl..$fr"
-    WARNINGS+=("TC_$TC $2: dumpsys báo ${pkg##*.} x=$tl..$tr, thực tế x=$fl..$fr")
+    log "  WARNING: $(msg checks.reported_differs pkg "$pkg" tl "$tl" tr "$tr" fl "$fl" fr "$fr")"
+    WARNINGS+=("TC_$TC $2: $(msg checks.reported_differs_short app "${pkg##*.}" tl "$tl" tr "$tr" fl "$fl" fr "$fr")")
   fi
 }
 
@@ -30,29 +30,29 @@ _expect_layout() {
   shot_and_snap "$step"; fs=$(fullscreen_status)
   d=$(frame "$dp"); [ -n "$pp" ] && p=$(frame "$pp")
   log "  ${dp##*.}: ${d:-<none>}  ${pp:+${pp##*.}: ${p:-<none>}}  fullscreen=$fs  tasks: $(task_positions | tr '\n' ' ')"
-  { [ "$fs" = NONE ] || [ -z "$fs" ]; } || why+=("HomeScreen vẫn báo fullscreen=$fs")
-  [ -z "$d" ] && why+=("${dp##*.} không hiển thị")
-  [ -n "$pp" ] && [ -z "$p" ] && why+=("${pp##*.} không hiển thị")
-  if [ -z "$pp" ] && [ "$(task_positions | wc -l | tr -d ' ')" -gt 1 ]; then why+=("còn app khác đang hiển thị: $(task_positions | awk '{printf "%s ", $1}')"); fi
+  { [ "$fs" = NONE ] || [ -z "$fs" ]; } || why+=("$(msg checks.still_fullscreen fs "$fs")")
+  [ -z "$d" ] && why+=("$(msg checks.not_shown app "${dp##*.}")")
+  [ -n "$pp" ] && [ -z "$p" ] && why+=("$(msg checks.not_shown app "${pp##*.}")")
+  if [ -z "$pp" ] && [ "$(task_positions | wc -l | tr -d ' ')" -gt 1 ]; then why+=("$(msg checks.other_app_shown apps "$(task_positions | awk '{printf "%s ", $1}')")"); fi
   if [ ${#why[@]} -eq 0 ] || { [ -n "$d" ] && { [ -z "$pp" ] || [ -n "$p" ]; }; }; then
     local a; for a in "$dp:$dc:$d" ${pp:+"$pp:$pc:$p"}; do
       local pk=${a%%:*} rest=${a#*:}; local ec=${rest%%:*} fr=${rest#*:}
       [ -z "$fr" ] && continue
       read -r l t r b <<<"$fr"
       local c; c=$(cells $((r-l)))
-      [ "$c" = "$ec" ] || why+=("${pk##*.} rộng $((r-l))px = ${c}-Cell, mong đợi ${ec}-Cell")
-      local w; w=$(task_weight "$pk"); [ -z "$w" ] || [ "$w" = "$ec" ] || why+=("HomeScreen báo ${pk##*.} weight=$w, mong đợi $ec")
-      { [ "$l" -ge $((S2_L-TOL)) ] && [ "$r" -le $((S2_R+TOL)) ]; } || why+=("${pk##*.} nằm ngoài vùng app S2 ($S2_L..$S2_R)")
+      [ "$c" = "$ec" ] || why+=("$(msg checks.width_cells app "${pk##*.}" w "$((r-l))" c "$c" ec "$ec")")
+      local w; w=$(task_weight "$pk"); [ -z "$w" ] || [ "$w" = "$ec" ] || why+=("$(msg checks.weight app "${pk##*.}" w "$w" ec "$ec")")
+      { [ "$l" -ge $((S2_L-TOL)) ] && [ "$r" -le $((S2_R+TOL)) ]; } || why+=("$(msg checks.outside_s2 app "${pk##*.}" l "$S2_L" r "$S2_R")")
     done
     if [ -n "$pp" ] && [ -n "$d" ] && [ -n "$p" ]; then
       read -r dl _ dr _ <<<"$d"; read -r pl _ pr _ <<<"$p"
       local left right; if [ "$DRIVE" = LHD ]; then left=$dr; right=$pl; else left=$pr; right=$dl; fi
       local gap=$((right-left)) room=$(( S2_R - S2_L - $(cell_px "$dc") - $(cell_px "$pc") ))
-      if [ "$gap" -lt 0 ]; then why+=("${dp##*.} không nằm phía tài xế ($DRIVE)")
-      else { [ "$gap" -gt 0 ] && [ "$gap" -le $((room > BARW ? room : BARW)) ]; } || why+=("khe Window bar bất thường: ${gap}px"); fi
+      if [ "$gap" -lt 0 ]; then why+=("$(msg checks.not_driver_side app "${dp##*.}" drive "$DRIVE")")
+      else { [ "$gap" -gt 0 ] && [ "$gap" -le $((room > BARW ? room : BARW)) ]; } || why+=("$(msg checks.bad_gap gap "$gap")"); fi
     fi
   fi
-  local desc="${dp##*.} ${dc}-Cell"; [ -n "$pp" ] && desc="$desc + ${pp##*.} ${pc}-Cell ($DRIVE: ${dp##*.} phía tài xế)"
+  local desc="${dp##*.} ${dc}-Cell"; [ -n "$pp" ] && desc="$desc + ${pp##*.} ${pc}-Cell ($(msg checks.driver_side drive "$DRIVE" app "${dp##*.}"))"
   if [ ${#why[@]} -eq 0 ]; then record "$step" PASS "$desc"; else record "$step" FAIL "$(join_why "${why[@]}")"; fi
   LAST_LAYOUT="$dp=$d|${pp:+$pp=$p}"
   check_reported "$dp" "$step"; [ -n "$pp" ] && check_reported "$pp" "$step"
@@ -63,16 +63,16 @@ expect_same_layout() { _expect_same_layout "$@"; local rc=$?; hs_drop; return $r
 _expect_same_layout() {
   local step="$1" saved="$2" why=() e
   shot_and_snap "$step"
-  local fs; fs=$(fullscreen_status); { [ "$fs" = NONE ] || [ -z "$fs" ]; } || why+=("HomeScreen vẫn báo fullscreen=$fs")
+  local fs; fs=$(fullscreen_status); { [ "$fs" = NONE ] || [ -z "$fs" ]; } || why+=("$(msg checks.still_fullscreen fs "$fs")")
   IFS='|' read -ra items <<<"$saved"
   for e in "${items[@]}"; do
     [ -z "$e" ] && continue
     local pk=${e%%=*} before=${e#*=} now; now=$(frame "$pk")
     read -r a1 a2 a3 a4 <<<"$before"; read -r b1 b2 b3 b4 <<<"${now:-x x x x}"
     { [ -n "$now" ] && near "$a1" "$b1" && near "$a2" "$b2" && near "$a3" "$b3" && near "$a4" "$b4"; } \
-      || why+=("${pk##*.} trước: ${before:-<none>}, sau: ${now:-<none>}")
+      || why+=("$(msg checks.before_after app "${pk##*.}" before "${before:-<none>}" after "${now:-<none>}")")
   done
-  if [ ${#why[@]} -eq 0 ]; then record "$step" PASS "Thoát full screen, các app về đúng vị trí như trước khi vào full screen"
+  if [ ${#why[@]} -eq 0 ]; then record "$step" PASS "$(msg checks.same_layout)"
   else record "$step" FAIL "$(join_why "${why[@]}")"; fi
 }
 
@@ -82,17 +82,17 @@ _expect_full() {
   local step="$1" want="$2" g fs why=()
   shot_and_snap "$step"; g=$(frame "$GUIDE_PKG"); fs=$(fullscreen_status)
   log "  Guide on screen: ${g:-<none>}   fullscreen=$fs   S2=$S2_L..$S2_R   display=${DISP_W}x${DISP_H}"
-  [ -z "$g" ] && { record "$step" FAIL "Guide không hiển thị"; return; }
+  [ -z "$g" ] && { record "$step" FAIL "$(msg checks.guide_not_shown)"; return; }
   read -r gl gt gr gb <<<"$g"
-  [ "$fs" = "$want" ] || why+=("HomeScreen báo fullscreen=$fs, mong đợi $want")
+  [ "$fs" = "$want" ] || why+=("$(msg checks.fullscreen_expected fs "$fs" want "$want")")
   if [ "$want" = S2 ]; then
     # whole app area (minus at most a Window bar strip)
     { near "$gl" "$S2_L" $((TOL+BARW)) && near "$gr" "$S2_R" $((TOL+BARW)); } \
-      || why+=("Guide x=$gl..$gr, mong đợi phủ vùng S2 $S2_L..$S2_R")
+      || why+=("$(msg checks.guide_not_s2 gl "$gl" gr "$gr" l "$S2_L" r "$S2_R")")
   else
     # S1+S2: covers the app area and extends over S1 (whole display outside North America)
     { { [ "$gl" -le $((S2_L-TOL)) ] || [ "$gr" -ge $((S2_R+TOL)) ]; } && [ "$gl" -le $((S2_L+TOL)) ] && [ "$gr" -ge $((S2_R-TOL)) ]; } \
-      || why+=("Guide x=$gl..$gr không phủ S1+S2 (S2=$S2_L..$S2_R, display 0..$DISP_W)")
+      || why+=("$(msg checks.guide_not_s1s2 gl "$gl" gr "$gr" l "$S2_L" r "$S2_R" w "$DISP_W")")
   fi
   if [ ${#why[@]} -eq 0 ]; then record "$step" PASS "Guide full $want (x=$gl..$gr, y=$gt..$gb)"
   else record "$step" FAIL "$(join_why "${why[@]}")"; fi
@@ -102,6 +102,6 @@ _expect_full() {
 expect_popup() {
   local step="$1"; sleep 1; shot "$step"
   if has_nodes 'id/btn_confirm' 'id/btn_cancel'; then
-    record "$step" PASS "Hiện popup xác nhận safety mode (Full Screen Mode)"
-  else record "$step" FAIL "Không thấy popup safety mode"; fi
+    record "$step" PASS "$(msg checks.popup_shown)"
+  else record "$step" FAIL "$(msg checks.popup_missing)"; fi
 }

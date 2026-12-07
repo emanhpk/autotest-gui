@@ -11,7 +11,7 @@
 # Usage: ./auto-test.sh [TC ...] [--tc-file FILE] [-s SERIAL] [--map-pkg PKG] [--app1 COMPONENT] [--landscape-app COMPONENT]
 #                       [--video fail|all|none] [--apk Guide.apk] [--map3p-apk Map.apk] [--check] [--adb-root]
 #                       [--app1-close C] [--app2 C] [--phone C] [--vehicle-control C] [--camera C]
-#                       [--bt-music C] [--call C] [--manual C] [--gleo C] [--fixed-waits]
+#                       [--bt-music C] [--call C] [--manual C] [--gleo C] [--fixed-waits] [--lang vi|en]
 #   App overrides (package or package/activity; empty = found on the device): --map-pkg Map/Navi, --app1 App 1 (media),
 #   --app1-close App 1 of the launch/terminate TCs (appmarket), --app2 App 2 (radio), --landscape-app landscape-only
 #   app, --map3p 3rd party Map, --phone / --vehicle-control (SL_1.0.59), --camera, --bt-music / --call / --manual
@@ -34,6 +34,8 @@
 #   Evidence: every checked step is screenshotted; a FAIL step also gets an annotated copy
 #   (FAIL_<TC>_<step>.png: real app frames + expected app area + error text). Each TC is screen-recorded;
 #   --video fail (default) keeps the video only for FAIL/BLOCKED TCs, all keeps every video, none disables it.
+#   --lang vi|en: language of the log, the step results, report.html details and the errors (default vi). The texts are
+#   in lib/strings/<lang>.strings.
 #   --fixed-waits waits the full fixed time after every action (slower; use it if a fast device run gives FAILs
 #   that a slower one does not: by default the script goes on as soon as the screen has stopped moving).
 #   report.html in the result folder shows every step with its screenshot / video.
@@ -69,11 +71,6 @@
 
 set -u
 
-# Copies via zip/chat/Windows lose the exec bit: when started as "bash tc_fullscreen.sh", restore it so ./ works next time
-if [ -f "$0" ] && [ ! -x "$0" ]; then
-  if chmod +x "$0" 2>/dev/null; then echo "Đã cấp quyền thực thi cho $0 (lần sau chạy được bằng ./$(basename "$0"))"
-  else echo "Không cấp được quyền thực thi cho $0 (ổ đĩa noexec hoặc không phải chủ file) - tiếp tục chạy bằng bash"; fi
-fi
 
 GUIDE_PKG="com.hmg.homescreen.sample"
 HOME_PKG="ai.umos.homescreen"
@@ -115,6 +112,24 @@ P_STAY=557875574          # HEV_STAYMODE: 1 = ON (HEV/PHEV gate for S1+S2)
 TC_FILE="$SCRIPT_DIR/auto-test.yaml"   # test cases (--tc-file)
 ARGS_TCS=()
 
+# The library, by layer (lib/README.md): driver (device, gestures, record), keywords (checks, state, tc_helpers),
+# runner (core, results, rules, environment). Sourcing only defines functions and state variables.
+for lib in core device gestures record results checks state tc_helpers rules environment; do
+  [ -f "$SCRIPT_DIR/lib/$lib.sh" ] || { echo "[ERROR] $SCRIPT_DIR/lib/$lib.sh is missing (copy the whole lib/ folder with the script)"; exit 4; }
+  . "$SCRIPT_DIR/lib/$lib.sh"
+done
+# Language of the log, the results and the errors (--lang vi|en): read before the other arguments, their errors use it
+MSG_LANG=vi; prev=""
+for a in "$@"; do [ "$prev" = --lang ] && MSG_LANG=$a; prev=$a; done
+case "$MSG_LANG" in vi|en) ;; *) echo "--lang: vi | en"; exit 2 ;; esac
+load_strings "$SCRIPT_DIR/lib/strings/$MSG_LANG.strings" || exit 4
+
+# Copies via zip/chat/Windows lose the exec bit: when started as "bash auto-test.sh", restore it so ./ works next time
+if [ -f "$0" ] && [ ! -x "$0" ]; then
+  if chmod +x "$0" 2>/dev/null; then msg main.chmod_done script "$0" name "$(basename "$0")"; echo
+  else msg main.chmod_failed script "$0"; echo; fi
+fi
+
 while [ $# -gt 0 ]; do
   case "$1" in
     -s) SERIAL="$2"; shift 2 ;;
@@ -142,12 +157,13 @@ while [ $# -gt 0 ]; do
     --stop-file) STOP_FILE="$2"; shift 2 ;;
     --events) EVENTS=1; shift ;;
     --fixed-waits) FIXED_WAITS=1; shift ;;
+    --lang) shift 2 ;;   # read above
     -h|--help) sed -n '2,/^set -u/p' "$0" | sed '$d'; exit 0 ;;
     *1.0.*) ARGS_TCS+=("$1"); shift ;;
-    *) echo "Unknown arg: $1 (xem: $0 --help)"; exit 2 ;;
+    *) msg main.unknown_arg arg "$1" script "$0"; echo; exit 2 ;;
   esac
 done
-case "$VIDEO" in fail|all|none) ;; *) echo "--video phải là fail, all hoặc none"; exit 2 ;; esac
+case "$VIDEO" in fail|all|none) ;; *) msg main.bad_video; echo; exit 2 ;; esac
 
 # Git Bash / MSYS on Windows rewrites arguments that look like paths (/sdcard/... -> C:/Program Files/Git/sdcard/...)
 case "$(uname -s 2>/dev/null)" in MINGW*|MSYS*|CYGWIN*) export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' ;; esac
@@ -158,24 +174,17 @@ for c in python3 python; do
   "$c" -c 'import sys; sys.exit(sys.version_info < (3, 6))' >/dev/null 2>&1 && { PY=$c; break; }
 done
 
-# The library, by layer (lib/README.md): driver (device, gestures, record), keywords (checks, state, tc_helpers),
-# runner (core, results, rules, environment). Sourcing only defines functions and state variables.
-for lib in core device gestures record results checks state tc_helpers rules environment; do
-  [ -f "$SCRIPT_DIR/lib/$lib.sh" ] || { echo "[LỖI] Thiếu $SCRIPT_DIR/lib/$lib.sh (chép cả thư mục lib/ cùng với script)"; exit 4; }
-  . "$SCRIPT_DIR/lib/$lib.sh"
-done
-
 # Test cases: lib/tc_loader.py turns the YAML file into one tc_<arg>() function per test case (setup, steps:
 # action/run/checks, cleanup), plus W_TCS / SL_TCS (run order) and tc_meta (drive, requires, needs, start,
 # allows_camera). A broken file stops here with "file:line: reason".
 "$PY" -c 'import sys; sys.exit(sys.version_info < (3, 6))' >/dev/null 2>&1 || {
-  echo "[LỖI] Cần Python 3 (>= 3.6) để đọc file test case $TC_FILE - cài Python 3 rồi chạy lại (xem: $0 --check)"; exit 4; }
-[ -f "$TC_FILE" ] || { echo "[LỖI] Không thấy file test case: $TC_FILE (đặt auto-test.yaml cạnh script hoặc dùng --tc-file)"; exit 2; }
-TC_SRC=$("$PY" -I "$SCRIPT_DIR/lib/tc_loader.py" "$TC_FILE") || { echo "[LỖI] File test case không hợp lệ (xem dòng trên)"; exit 2; }
+  echo "$(msg env.tag_err) $(msg main.need_python file "$TC_FILE" script "$0")"; exit 4; }
+[ -f "$TC_FILE" ] || { echo "$(msg env.tag_err) $(msg main.no_tc_file file "$TC_FILE")"; exit 2; }
+TC_SRC=$("$PY" -I "$SCRIPT_DIR/lib/tc_loader.py" "$TC_FILE" "$MSG_LANG") || { echo "$(msg env.tag_err) $(msg main.bad_tc_file)"; exit 2; }
 if ! tc_err=$("${BASH:-bash}" -n 2>&1 <<<"$TC_SRC"); then
   tc_line=$(echo "$tc_err" | grep -o 'line [0-9]*' | head -1 | tr -dc '0-9')
   tc_at=$(echo "$TC_SRC" | sed -n "1,${tc_line:-1}p" | grep '^# yaml:' | tail -1 | sed -E 's/^# yaml:([0-9]+) (.*)/\1 (\2)/')
-  echo "[LỖI] $TC_FILE:${tc_at:-?}: lệnh bash sai cú pháp: $(echo "$tc_err" | head -1 | sed 's/^[^:]*: line [0-9]*: //')"
+  echo "$(msg env.tag_err) $TC_FILE:${tc_at:-?}: $(msg main.bash_syntax err "$(echo "$tc_err" | head -1 | sed 's/^[^:]*: line [0-9]*: //')")"
   exit 2
 fi
 eval "$TC_SRC"
@@ -184,7 +193,7 @@ ADB=(adb); [ -n "$SERIAL" ] && ADB=(adb -s "$SERIAL")
 # Until the environment check has passed everything goes to a temporary folder (removed on exit): a run that stops at
 # the check leaves nothing behind. make_result_dir creates TC_fullscreen_<date> only when the test cases really start.
 TMP_ROOT=$(mktemp -d 2>/dev/null) || { TMP_ROOT="${TMPDIR:-/tmp}/tc_autotest_$$"; mkdir -p "$TMP_ROOT"; }
-[ -d "$TMP_ROOT" ] && [ -w "$TMP_ROOT" ] || { echo "[LỖI] Không tạo được thư mục tạm ($TMP_ROOT)"; exit 4; }
+[ -d "$TMP_ROOT" ] && [ -w "$TMP_ROOT" ] || { echo "$(msg env.tag_err) $(msg main.no_tmp dir "$TMP_ROOT")"; exit 4; }
 trap '[ -n "${TMP_ROOT:-}" ] && rm -rf "$TMP_ROOT"' EXIT
 ROOT=$TMP_ROOT
 LOG="$ROOT/result.log"
@@ -199,7 +208,7 @@ TC=""
 check_host
 check_adb
 if [ $PF_ERR -gt 0 ]; then
-  log "Môi trường chưa đủ để chạy: $PF_ERR lỗi - sửa theo hướng dẫn [LỖI] ở trên rồi chạy lại"
+  log "$(msg main.env_not_ready n "$PF_ERR" tag "$(msg env.tag_err)")"
   exit 4
 fi
 adb_root_if_asked
@@ -248,7 +257,7 @@ resolve_m3p
 [ -z "$AX2" ] && installed "$AX2_DEFAULT" && AX2=$AX2_DEFAULT
 if [ -z "$LAPP" ]; then for c in "${LANDSCAPE_CANDIDATES[@]}"; do installed "$c" && { LAPP=$c; break; }; done; fi
 
-if [ "$CHECK_ONLY" = 1 ]; then log "== Kiểm tra môi trường trên $("${ADB[@]}" get-serialno 2>/dev/null) (${#TCS[@]} TC) =="
+if [ "$CHECK_ONLY" = 1 ]; then log "== $(msg main.check_title serial "$("${ADB[@]}" get-serialno 2>/dev/null)" n "${#TCS[@]}") =="
 else log "== HomeScreen full screen tests on $("${ADB[@]}" get-serialno 2>/dev/null): ${TCS[*]} =="; fi
 log "Device: product=$PRODUCT platform=$PLATFORM drive=$DRIVE vehicle=$EV_TYPE build=$BUILD_TYPE user=$USER_ID display=${DISP_W}x${DISP_H} density=$DENS"
 log "Layout: 1-Cell=${CELL1:-?}px 2-Cell=${CELL2:-?}px app area S2: x ${S2_L:-?}..${S2_R:-?} y ${S2_T:-?}..${S2_B:-?} tolerance=${TOL}px"
@@ -256,10 +265,10 @@ log "Apps: Map=${MAP_PKG:-?} App1=${APP1:-?} App1(close/launch)=${AX1:-?} App2=$
 
 auto_root_for_touch
 check_device
-log "Kết quả kiểm tra môi trường: $PF_ERR lỗi, $PF_WARN cảnh báo"
+log "$(msg main.check_result err "$PF_ERR" warn "$PF_WARN")"
 emit env_summary errors "$PF_ERR" warnings "$PF_WARN"
 if [ "$CHECK_ONLY" = 1 ]; then [ $PF_ERR = 0 ] && exit 0; exit 4; fi
-[ $PF_ERR -gt 0 ] && { log "Dừng: sửa các mục [LỖI] ở trên rồi chạy lại (xem thêm: $0 --check)"; exit 4; }
+[ $PF_ERR -gt 0 ] && { log "$(msg main.stop_fix tag "$(msg env.tag_err)" script "$0")"; exit 4; }
 
 make_result_dir   # checks passed: from here on the run keeps its results
 
@@ -272,14 +281,14 @@ elif [ $needs_guide = 1 ] && ! installed "$GUIDE_PKG" && [ -f "$GUIDE_APK_DEFAUL
 if [ $needs_3p = 1 ] && [ -f "$M3P_APK" ] && { [ -z "$M3P" ] || [ "$M3P_APK_GIVEN" = 1 ]; }; then
   [ "$M3P_GIVEN" = 0 ] && M3P=""   # a package named with --map3p is kept
   install_apk "$M3P_APK" "3rd party Map" && resolve_m3p
-  log "  3rd party Map: ${M3P:-<không có>}"
+  log "  3rd party Map: ${M3P:-$(msg main.none)}"
 fi
 [ $needs_guide = 1 ] && grant_runtime_perms "$GUIDE_PKG"
 [ $needs_3p = 1 ] && grant_runtime_perms "$M3P"
 
 applicable=0; for TC in "${TCS[@]}"; do [ -z "$(not_applicable "$TC")" ] && applicable=1; done
 if [ $applicable = 1 ] && { [ -z "${CELL1:-}" ] || [ -z "${S2_L:-}" ]; }; then
-  log "BLOCKED: không đọc được bố cục từ HomeScreen (provider getSlotConfig / HomeActivity). $(provider getHomeScreenStatus)"
+  log "BLOCKED: $(msg main.no_layout) $(provider getHomeScreenStatus)"
   exit 3
 fi
 
@@ -288,7 +297,7 @@ fi
 on_abort() {
   ABORTING=1
   trap - INT TERM
-  OUT="$ROOT"; log "Bị dừng giữa chừng (TC_${TC:-?}) -> trả lại trạng thái xe"
+  OUT="$ROOT"; log "$(msg main.aborted tc "${TC:-?}")"
   [ -n "$REC_PID" ] && { sh_ pkill -INT screenrecord >/dev/null 2>&1; kill "$REC_PID" 2>/dev/null; }
   vhal $P_GEAR 0 0
   case "$EV_TYPE" in HEV|PHEV) vhal $P_STAY 0 1 ;; *) vhal $P_SAFETY 0 1 ;; esac
@@ -305,23 +314,23 @@ for TC in "${TCS[@]}"; do
   OUT="$ROOT/TC_$TC"; mkdir -p "$OUT"; FRESH_BOOT=0
   log "================ TC_$TC ================"
   emit tc_start tc "$TC"
-  declare -F "$fn" >/dev/null || { record "-" N/A "không có TC_$TC trong $TC_FILE"; continue; }
+  declare -F "$fn" >/dev/null || { record "-" N/A "$(msg main.no_tc tc "$TC" file "$TC_FILE")"; continue; }
   why=$(not_applicable "$TC")
   if [ -n "$why" ]; then record "-" N/A "$why"; continue; fi
-  [ -z "$MAP_PKG" ] && { record "-" BLOCKED "không xác định được app Map (dùng --map-pkg)"; continue; }
-  [ "$FAMILY" = SL ] && [ -z "$APP1" ] && { record "-" BLOCKED "không có App 1 (dùng --app1)"; continue; }
-  [ "$FAMILY" = W ] && [ -z "$APP1" ] && tc_has "$TC" requires app1 && { record "-" BLOCKED "không có app media mặc định (${APP1_DEFAULT%%/*}) - dùng --app1"; continue; }
+  [ -z "$MAP_PKG" ] && { record "-" BLOCKED "$(msg main.no_map)"; continue; }
+  [ "$FAMILY" = SL ] && [ -z "$APP1" ] && { record "-" BLOCKED "$(msg main.no_app1)"; continue; }
+  [ "$FAMILY" = W ] && [ -z "$APP1" ] && tc_has "$TC" requires app1 && { record "-" BLOCKED "$(msg main.no_media pkg "${APP1_DEFAULT%%/*}")"; continue; }
   if tc_has "$TC" needs touch && ! touch_ok; then
-    record "-" BLOCKED "không ghi được sự kiện vào $TOUCH_DEV (build $BUILD_TYPE không cho adb root)"; continue
+    record "-" BLOCKED "$(msg main.no_touch dev "$TOUCH_DEV" build "$BUILD_TYPE")"; continue
   fi
   if tc_has "$TC" requires guide_pkg && ! installed "$GUIDE_PKG"; then
-    record "-" BLOCKED "chưa cài được HomeScreenGuide ($GUIDE_PKG) cho user $USER_ID (thiếu $GUIDE_APK_DEFAULT hoặc cài thất bại, xem result.log)"; continue
+    record "-" BLOCKED "$(msg main.no_guide pkg "$GUIDE_PKG" user "$USER_ID" apk "$GUIDE_APK_DEFAULT")"; continue
   fi
   if [ -n "$(camera_overlay_frame)" ] && [ "$(tc_meta "$TC" allows_camera)" != true ]; then
-    record "-" BLOCKED "Camera đang hiển thị (CameraLayout) nên Window bar bị ẩn - tắt Camera rồi chạy lại"; continue
+    record "-" BLOCKED "$(msg main.camera_on)"; continue
   fi
   start_record
-  if reset_for; then "$fn"; else record "-" BLOCKED "không dựng được trạng thái ban đầu của test case"; fi
+  if reset_for; then "$fn"; else record "-" BLOCKED "$(msg main.cannot_reset)"; fi
   st=$(tc_status "$TC")
   stop_record $([ "$VIDEO" = all ] || [ "$st" = FAIL ] || [ "$st" = BLOCKED ] && echo 1 || echo 0)
 done
@@ -336,7 +345,7 @@ for tc in "${TCS[@]}"; do
   for r in ${SUMMARY[@]+"${SUMMARY[@]}"}; do
     IFS=$SEP read -r t s stt msg img <<<"$r"; [ "$t" = "$tc" ] || continue
     printf '  TC_%-10s %-8s %-7s %s\n' "$t" "$s" "$stt" "$msg" | tee -a "$LOG"
-    case "$stt" in PASS|N/A) ;; *) [ -n "$img" ] && printf '  %-21s ảnh: %s\n' "" "$img" | tee -a "$LOG" ;; esac
+    case "$stt" in PASS|N/A) ;; *) [ -n "$img" ] && printf '  %-21s %s %s\n' "" "$(msg main.image)" "$img" | tee -a "$LOG" ;; esac
   done
   st=$(tc_status "$tc")
   for f in "$ROOT/TC_$tc/TC_$tc.mp4" "$ROOT/TC_$tc/TC_${tc}"_part*.mp4; do [ -f "$f" ] && printf '  %-21s video: %s\n' "" "$f" | tee -a "$LOG"; done

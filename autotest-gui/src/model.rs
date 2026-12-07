@@ -120,9 +120,10 @@ impl LineKind {
     /// From the text of a log line of auto-test.sh (or of the GUI).
     pub fn of(line: &str) -> Self {
         let t = runner::strip_time(line).trim_start();
-        if t.contains("[LỖI]") || t.starts_with("=> FAIL") || t.starts_with("RESULT: FAIL") || t.ends_with(": FAIL") {
+        // the environment check's tags in both languages of the script (lib/strings/*.strings: env.tag_err / env.tag_warn)
+        if t.contains("[LỖI]") || t.contains("[ERROR]") || t.starts_with("=> FAIL") || t.starts_with("RESULT: FAIL") || t.ends_with(": FAIL") {
             LineKind::Error
-        } else if t.contains("[CẢNH BÁO]") || t.starts_with("WARNING") || t.starts_with("=> BLOCKED") || t.ends_with(": BLOCKED") || t.starts_with("RESULT: BLOCKED") {
+        } else if t.contains("[CẢNH BÁO]") || t.contains("[WARNING]") || t.starts_with("WARNING") || t.starts_with("=> BLOCKED") || t.ends_with(": BLOCKED") || t.starts_with("RESULT: BLOCKED") {
             LineKind::Warning
         } else if t.contains("[OK]") || t.starts_with("=> PASS") || t.starts_with("RESULT: PASS") || t.ends_with(": PASS") {
             LineKind::Ok

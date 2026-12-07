@@ -33,7 +33,7 @@ EOF
     f=$(frame "$pkg"); t=$(task_bounds "$pkg")
     if [ -n "$f" ] && [ -n "$t" ]; then read -r fl ft _ _ <<<"$f"; read -r tl tt _ _ <<<"$t"; dx=$((fl-tl)); dy=$((ft-tt)); fi
   fi
-  { [ "$dx" != 0 ] || [ "$dy" != 0 ]; } && log "  (uiautomator lệch ${dx},${dy}px -> cộng bù)"
+  { [ "$dx" != 0 ] || [ "$dy" != 0 ]; } && log "  ($(msg gestures.ui_offset dx "$dx" dy "$dy"))"
   log "  tap '$name' at $((x+dx)) $((y+dy))"
   sh_ input tap $((x+dx)) $((y+dy))
 }
@@ -51,7 +51,7 @@ SWIPE_DIST() { echo $(( DENS * 300 / 160 )); }   # > window_bar_event_trigger_wi
 swipe_window_bar() {   # toward_map|toward_other  <other pkg>
   local m g x y dir
   m=$(frame "$MAP_PKG"); g=$(frame "$2")
-  { [ -z "$m" ] || [ -z "$g" ]; } && { log "  không swipe được: Map/$2 không hiển thị"; return 1; }
+  { [ -z "$m" ] || [ -z "$g" ]; } && { log "  $(msg gestures.cannot_swipe app "$2")"; return 1; }
   read -r ml _ mr _ <<<"$m"; read -r gl _ gr _ <<<"$g"
   if [ "$mr" -le "$gl" ]; then x=$(((mr+gl)/2)); dir=1; else x=$(((gr+ml)/2)); dir=-1; fi   # dir=+1: Map on the left
   [ "$1" = toward_map ] && dir=$((-dir))
@@ -103,12 +103,12 @@ MT3
 # 3 fingers on <pkg>'s window, swipe physically left|right
 swipe3() {
   local pkg="$1" dir="$2" f l r x y dx
-  ensure_mt3 || { log "  không tạo được cử chỉ 3 ngón (cần root)"; return 1; }
-  f=$(frame "$pkg"); [ -z "$f" ] && { log "  không swipe 3 ngón được: $pkg không hiển thị"; return 1; }
+  ensure_mt3 || { log "  $(msg gestures.no_mt3)"; return 1; }
+  f=$(frame "$pkg"); [ -z "$f" ] && { log "  $(msg gestures.cannot_swipe3 app "$pkg")"; return 1; }
   read -r l _ r _ <<<"$f"; x=$(((l+r)/2)); y=$(((S2_T+S2_B)/2)); dx=$(( DENS * 900 / 160 )); [ "$dir" = left ] && dx=$((-dx))
   [ $((x+dx)) -lt 0 ] && dx=$((-x+20)); [ $((x+dx)) -ge "$DISP_W" ] && dx=$((DISP_W-x-20))
   sh_ "$MT3_DEV" "$x" "$y" $((x+dx)) "$y" 25
-  log "  swipe 3 ngón trên ${pkg##*.} $dir từ ($x,$y) $dx px"; settle 3
+  log "  $(msg gestures.swipe3 app "${pkg##*.}" dir "$dir" x "$x" y "$y" dx "$dx")"; settle 3
 }
 
 # 3-finger double tap on <pkg>'s window (HomeScreen WindowDoubleTapHandler: 2 taps within TapTuning.doubleTapDurationMs=350ms).
@@ -116,7 +116,7 @@ swipe3() {
 # and replayed with "cat" (same 3 fingers side by side as tests/automation three_finger_double_tap).
 dtap3() {
   local pkg="$1" f l r x y tmp="$ROOT/.dtap"
-  f=$(frame "$pkg"); [ -z "$f" ] && { log "  không double tap được: $pkg không hiển thị"; return 1; }
+  f=$(frame "$pkg"); [ -z "$f" ] && { log "  $(msg gestures.cannot_dtap app "$pkg")"; return 1; }
   read -r l _ r _ <<<"$f"; x=$(((l+r)/2)); y=$(((S2_T+S2_B)/2))
   mkdir -p "$tmp"; sh_ logcat -c
   "$PY" -I - "$x" "$y" "$tmp" <<'PYEOF' || return 1
@@ -130,7 +130,7 @@ PYEOF
   "${ADB[@]}" push "$tmp/d3_down.bin" /data/local/tmp/d3_down.bin >/dev/null 2>&1
   "${ADB[@]}" push "$tmp/d3_up.bin" /data/local/tmp/d3_up.bin >/dev/null 2>&1
   sh_ "E=$TOUCH_DEV; D=/data/local/tmp/d3_down.bin; U=/data/local/tmp/d3_up.bin; cat \$D > \$E; sleep 0.08; cat \$U > \$E; sleep 0.1; cat \$D > \$E; sleep 0.08; cat \$U > \$E"
-  log "  double tap 3 ngón trên ${pkg##*.} tại ($x,$y)"
+  log "  $(msg gestures.dtap3 app "${pkg##*.}" x "$x" y "$y")"
 }
 # a real Toast window ("System Toast" text toast, or a window of type TOAST) - not any line that merely contains "toast"
 toast_shown() { sh_ dumpsys window windows | grep -qE 'Window\{[0-9a-f]+ u[0-9]+ (System )?Toast\}|System Toast|ty=TOAST'; }
@@ -158,21 +158,21 @@ PYEOF
 expect_toast() {
   local step="$1" key="${2:-}" want="${3:-}" i txt why=()
   for i in 1 2 3 4; do toast_shown && break; sleep 0.4; done
-  if ! toast_shown; then shot "$step"; record "$step" FAIL "Không thấy Toast sau double tap"; return; fi
+  if ! toast_shown; then shot "$step"; record "$step" FAIL "$(msg gestures.no_toast)"; return; fi
   shot "$step"; txt=$(toast_text)
-  log "  Toast text: '${txt:-<không đọc được>}'"
+  log "  Toast text: '${txt:-$(msg gestures.unreadable)}'"
   if [ -n "$key" ]; then
-    sh_ logcat -d | grep -q "ShowToast(messageKey=$key)" || why+=("log HomeScreen không có ShowToast(messageKey=$key)")
+    sh_ logcat -d | grep -q "ShowToast(messageKey=$key)" || why+=("$(msg gestures.no_toast_log key "$key")")
   fi
-  [ -n "$want" ] && [ "$txt" != "$want" ] && why+=("nội dung Toast '${txt:-<trống>}', mong đợi '$want'")
-  [ -z "$txt" ] && why+=("không đọc được nội dung Toast")
+  [ -n "$want" ] && [ "$txt" != "$want" ] && why+=("$(msg gestures.toast_text txt "${txt:-$(msg gestures.empty)}" want "$want")")
+  [ -z "$txt" ] && why+=("$(msg gestures.toast_unreadable)")
   if [ ${#why[@]} -eq 0 ]; then record "$step" PASS "Toast: \"$txt\"${key:+ ($key)}"; else record "$step" FAIL "$(join_why "${why[@]}")"; fi
 }
 
 # 3 fingers (x-80, x, x+80) swipe down on <pkg>'s window -> HomeScreen closes it (needs > 50% progress of the swipe)
 swipe3_down() {
   local pkg="$1" w="${2:-3}" f l r x y1 y2 h tmp="$ROOT/.sdf"
-  f=$(frame "$pkg"); [ -z "$f" ] && { log "  không vuốt xuống được: $pkg không hiển thị"; return 1; }
+  f=$(frame "$pkg"); [ -z "$f" ] && { log "  $(msg gestures.cannot_swipe_down app "$pkg")"; return 1; }
   read -r l _ r _ <<<"$f"; x=$(((l+r)/2)); h=$((S2_B-S2_T)); y1=$((S2_T+h*24/100)); y2=$((S2_T+h*92/100))
   rm -rf "$tmp"; mkdir -p "$tmp"
   "$PY" -I - "$x" "$y1" "$y2" "$tmp" <<'PYEOF' || return 1
@@ -189,8 +189,8 @@ w(n+1, b''.join(ev(3,47,s)+ev(3,57,-1) for s in range(3)) + ev(1,330,0) + ev(0,0
 PYEOF
   sh_ rm -rf /data/local/tmp/sdf; "${ADB[@]}" push "$tmp" /data/local/tmp/sdf >/dev/null 2>&1
   sh_ "for f in /data/local/tmp/sdf/f*.bin; do cat \$f > $TOUCH_DEV; sleep 0.025; done"
-  log "  vuốt xuống 3 ngón trên ${pkg##*.} tại x=$x, y $y1 -> $y2"; settle "$w"
+  log "  $(msg gestures.swipe3_down app "${pkg##*.}" x "$x" y1 "$y1" y2 "$y2")"; settle "$w"
 }
 
-hide_bars() { tap_node 'id/immersive_mode_on$|hide.?system.?bars' hide || { record "$1" FAIL "không tìm thấy nút Hide SystemBars"; return 1; }; settle 2; }
-show_bars() { tap_node 'id/immersive_mode_off$|show.?system.?bars' show || { record "$1" FAIL "không tìm thấy nút Show SystemBars"; return 1; }; settle 2; }
+hide_bars() { tap_node 'id/immersive_mode_on$|hide.?system.?bars' hide || { record "$1" FAIL "$(msg gestures.no_hide)"; return 1; }; settle 2; }
+show_bars() { tap_node 'id/immersive_mode_off$|show.?system.?bars' show || { record "$1" FAIL "$(msg gestures.no_show)"; return 1; }; settle 2; }

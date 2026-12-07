@@ -24,6 +24,8 @@ const LIB: &[(&str, &str)] = &[
     ("rules.sh", include_str!("../../lib/rules.sh")),
     ("environment.sh", include_str!("../../lib/environment.sh")),
     ("tc_loader.py", include_str!("../../lib/tc_loader.py")),
+    ("strings/vi.strings", include_str!("../../lib/strings/vi.strings")),
+    ("strings/en.strings", include_str!("../../lib/strings/en.strings")),
 ];
 const GUIDE_APK: &[u8] = include_bytes!("../../TestFullscreen.apk");
 const MAP_APK: &[u8] = include_bytes!("../../FakeMap.apk");
@@ -57,7 +59,11 @@ pub fn prepare() -> Result<Assets, String> {
             let lib = dir.join("lib");
             fs::create_dir_all(&lib).map_err(|e| trf!("assets.could_not_create_folder_2", lib = lib.display(), e = e))?;
             for (name, text) in LIB {
-                write_if_changed(&lib.join(name), text.as_bytes())?;
+                let path = lib.join(name);
+                if let Some(parent) = path.parent() {
+                    fs::create_dir_all(parent).map_err(|e| trf!("assets.could_not_create_folder_2", lib = parent.display(), e = e))?;
+                }
+                write_if_changed(&path, text.as_bytes())?;
             }
             write_if_changed(&dir.join("TestFullscreen.apk"), GUIDE_APK)?;
             write_if_changed(&dir.join("FakeMap.apk"), MAP_APK)?;
@@ -139,8 +145,18 @@ mod tests {
         let mut wanted: Vec<String> = line["for lib in ".len()..].split(';').next().unwrap().split_whitespace().map(|n| format!("{n}.sh")).collect();
         assert!(SCRIPT.contains("lib/tc_loader.py"));
         wanted.push("tc_loader.py".into());
+        // and the texts of every language it can speak (--lang)
+        assert!(SCRIPT.contains("lib/strings/$MSG_LANG.strings"));
+        let mut langs: Vec<String> = fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../lib/strings"))
+            .unwrap()
+            .filter_map(|e| e.ok()?.file_name().into_string().ok())
+            .map(|n| format!("strings/{n}"))
+            .collect();
+        langs.sort_by_key(|n| std::cmp::Reverse(n.clone()));
+        wanted.extend(langs);
         let embedded: Vec<String> = LIB.iter().map(|(n, _)| n.to_string()).collect();
         assert_eq!(embedded, wanted);
+        let embedded: Vec<String> = embedded.into_iter().filter(|n| !n.starts_with("strings/")).collect();
         // and nothing in lib/ is left out
         let mut on_disk: Vec<String> = fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../lib"))
             .unwrap()

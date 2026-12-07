@@ -1,0 +1,227 @@
+# auto-test.sh: log, report and error texts in Vietnamese (vi), chosen with --lang vi. One line per text: key = text.
+# {name} is filled in by the script; \n = new line, \s = a space at the start / end, \\ = \.
+# The keys and the {placeholders} must be the same in every language file (checked by tests/script-tests.sh).
+
+# ---- core.sh
+core.stopped = Đã dừng theo yêu cầu
+
+# ---- checks.sh: check results
+checks.reported_differs = dumpsys báo {pkg} ở x={tl}..{tr} nhưng trên màn hình ở x={fl}..{fr}
+checks.reported_differs_short = dumpsys báo {app} x={tl}..{tr}, thực tế x={fl}..{fr}
+checks.still_fullscreen = HomeScreen vẫn báo fullscreen={fs}
+checks.not_shown = {app} không hiển thị
+checks.other_app_shown = còn app khác đang hiển thị: {apps}
+checks.width_cells = {app} rộng {w}px = {c}-Cell, mong đợi {ec}-Cell
+checks.weight = HomeScreen báo {app} weight={w}, mong đợi {ec}
+checks.outside_s2 = {app} nằm ngoài vùng app S2 ({l}..{r})
+checks.not_driver_side = {app} không nằm phía tài xế ({drive})
+checks.bad_gap = khe Window bar bất thường: {gap}px
+checks.driver_side = {drive}: {app} phía tài xế
+checks.before_after = {app} trước: {before}, sau: {after}
+checks.same_layout = Thoát full screen, các app về đúng vị trí như trước khi vào full screen
+checks.guide_not_shown = Guide không hiển thị
+checks.fullscreen_expected = HomeScreen báo fullscreen={fs}, mong đợi {want}
+checks.guide_not_s2 = Guide x={gl}..{gr}, mong đợi phủ vùng S2 {l}..{r}
+checks.guide_not_s1s2 = Guide x={gl}..{gr} không phủ S1+S2 (S2={l}..{r}, display 0..{w})
+checks.popup_shown = Hiện popup xác nhận safety mode (Full Screen Mode)
+checks.popup_missing = Không thấy popup safety mode
+
+# ---- gestures.sh: taps, swipes, Toast
+gestures.ui_offset = uiautomator lệch {dx},{dy}px -> cộng bù
+gestures.cannot_swipe = không swipe được: Map/{app} không hiển thị
+gestures.no_mt3 = không tạo được cử chỉ 3 ngón (cần root)
+gestures.cannot_swipe3 = không swipe 3 ngón được: {app} không hiển thị
+gestures.swipe3 = swipe 3 ngón trên {app} {dir} từ ({x},{y}) {dx} px
+gestures.cannot_dtap = không double tap được: {app} không hiển thị
+gestures.dtap3 = double tap 3 ngón trên {app} tại ({x},{y})
+gestures.no_toast = Không thấy Toast sau double tap
+gestures.unreadable = <không đọc được>
+gestures.no_toast_log = log HomeScreen không có ShowToast(messageKey={key})
+gestures.empty = <trống>
+gestures.toast_text = nội dung Toast '{txt}', mong đợi '{want}'
+gestures.toast_unreadable = không đọc được nội dung Toast
+gestures.cannot_swipe_down = không vuốt xuống được: {app} không hiển thị
+gestures.swipe3_down = vuốt xuống 3 ngón trên {app} tại x={x}, y {y1} -> {y2}
+gestures.no_hide = không tìm thấy nút Hide SystemBars
+gestures.no_show = không tìm thấy nút Show SystemBars
+
+# ---- rules.sh: why a TC is N/A
+rules.other_platform = platform {platform} không thuộc bộ TC_{fam} ({name})
+rules.other_side = TC dành cho {side}, máy là {drive}
+rules.no_app = không có app {app} trên máy (xem dòng 'Apps:' trong log)
+rules.missing_app = thiếu app {pkg}
+rules.no_s1s2 = xe {ev}: HomeScreen không bao giờ cho full S1+S2
+rules.no_popup = xe {ev} không có popup safety mode (chỉ EV)
+rules.user_build = build user: lệnh homescreen_dev_mode bị bỏ qua, không ép được fullscreen_available
+
+# ---- results.sh: result folder, report
+results.no_writable_dir = Không có thư mục nào ghi được để lưu kết quả (thư mục hiện tại, {dir}, $HOME)
+results.cannot_create = Không tạo được thư mục kết quả {dir}
+results.saved_elsewhere = Thư mục hiện tại không ghi được -> lưu kết quả ở {dir}
+results.dir = Thư mục kết quả: {dir}
+results.fail_image = ảnh lỗi: {path}
+results.action_failed = thao tác không thực hiện được: {cmd}
+
+# ---- state.sh: reset
+state.map_wrong_side = Map đang ở sai phía tài xế -> swap lại
+state.cannot_set_up_sl = không dựng được trạng thái App 1 1-Cell + Map 1-Cell (tasks: {tasks})
+
+# ---- tc_helpers.sh: Window bar, camera, first boot
+helpers.wbar_unmeasurable = không đo được Window bar: vùng app S2 ({l}..{r}) phủ hết chiều ngang {w}px, không có chỗ chạm an toàn ngoài app
+helpers.wbar_none = Window bar không hiển thị
+helpers.wbar_shown = Window bar đang hiển thị (x={x}), mong đợi không có
+helpers.wbar_missing = không thấy Window bar
+helpers.wbar_middle = Window bar ở giữa hai app (x={l}..{r})
+helpers.wbar_not_middle = Window bar x={l}..{r} không nằm giữa hai app (giữa vùng S2 là {c})
+helpers.wbar_left = Window bar ở cạnh trái (x={l}..{r})
+helpers.wbar_not_left = Window bar x={l}..{r} không ở cạnh trái
+helpers.wbar_right = Window bar ở cạnh phải (x={l}..{r})
+helpers.wbar_not_right = Window bar x={l}..{r} không ở cạnh phải
+helpers.cannot_tap_wbar = không tap được Window bar: Map/{app} không hiển thị
+helpers.tap_wbar = tap Window bar tại ({x},{y})
+helpers.first_boot_reused = first boot: vừa thực hiện khi reset, dùng lại ({tasks})
+helpers.camera_not_shown = Camera không lên màn hình (máy không bật được Camera)
+helpers.camera_not_2 = Camera x={l}..{r} (rộng {w}px), mong đợi 2-Cell
+helpers.camera_not_3 = Camera x={l}..{r} (rộng {w}px), mong đợi phủ vùng S2 {sl}..{sr} (3-Cell)
+helpers.camera_on = Camera đang bật -> đóng Camera trước khi chạy TC
+
+# ---- environment.sh: environment check
+env.tag_warn = [CẢNH BÁO]
+env.tag_err = [LỖI]
+env.hint_adb_win = tải Android SDK Platform-Tools (https://developer.android.com/tools/releases/platform-tools), giải nén, thêm thư mục đó vào PATH
+env.hint_python_win = cài Python 3 từ https://www.python.org/downloads/ (tích 'Add python.exe to PATH'), tắt alias 'python' của Microsoft Store
+env.hint_git = cài Git for Windows bản đầy đủ (Git Bash có sẵn lệnh {cmd})
+env.hint_adb = tải Android SDK Platform-Tools (https://developer.android.com/tools/releases/platform-tools) và thêm vào PATH
+env.hint_python = cài Python 3 (https://www.python.org/downloads/)
+env.hint_pillow_apt = sudo apt-get install -y python3-pil  (hoặc: {py} -m pip install --user pillow)
+env.hint_cmd = cài gói chứa lệnh {cmd} (coreutils / awk / sed / grep)
+env.host = Kiểm tra máy tính: {os} {arch}, bash {bash}
+env.missing_cmd = thiếu lệnh '{cmd}' -> {hint}
+env.missing_python = thiếu Python 3 (dùng để tìm nút, đọc Toast, tạo cử chỉ 3 ngón, viết report) -> {hint}
+env.old_python = '{py}' là {version}, cần Python >= 3.6 -> {hint}
+env.pillow_ok = Pillow (vẽ khung app + lỗi lên ảnh FAIL)
+env.pillow_missing = thiếu Pillow: ảnh FAIL không được vẽ khung/chữ lỗi (test vẫn chạy) -> {hint}
+env.base64 = lệnh base64 không giải mã được (cần 'base64 -d' hoặc 'base64 -D')
+env.ffmpeg_ok = ffmpeg (ghép video TC dài hơn 180s thành 1 file)
+env.ffmpeg_missing = không có ffmpeg: video TC dài hơn 180s được giữ thành nhiều phần (TC_x.mp4, TC_x_part2.mp4...)
+env.no_serial = không thấy thiết bị '{serial}' (adb devices: {list})
+env.no_device = không có thiết bị adb nào -> cắm cáp USB (hoặc 'adb connect <ip>:5555') và bật USB debugging
+env.many_devices = có {n} thiết bị adb, chọn một bằng -s SERIAL: {list}
+env.device = thiết bị adb: {serial}
+env.unauthorized = thiết bị chưa cho phép máy này debug -> mở màn hình thiết bị, chấp nhận 'Allow USB debugging' (tích 'Always allow'), rồi chạy lại
+env.offline = thiết bị offline -> rút/cắm lại cáp, hoặc 'adb kill-server && adb start-server'
+env.no_permissions = Linux không cho user {user} mở USB của thiết bị -> 'sudo apt-get install -y android-sdk-platform-tools-common' (udev rules) hoặc tạo /etc/udev/rules.d/51-android.rules, 'sudo usermod -aG plugdev {user}', đăng nhập lại, cắm lại cáp
+env.bad_state = thiết bị đang ở trạng thái '{state}' (cần 'device')
+env.root_already = adbd đã chạy với quyền root
+env.root_ok = adbd chạy với quyền root
+env.root_failed = không chuyển được adbd sang root (bản build user không cho phép) - các TC 3 ngón có thể bị BLOCKED
+env.installing = Cài {what}: {apk}
+env.install_failed = cài {what} thất bại ({out})
+env.grant = Cấp quyền runtime cho {pkg}
+env.touch_later = chưa ghi được vào touchscreen: khi chạy thật script sẽ tự 'adb root' (build {build})
+env.auto_root = Cử chỉ 3 ngón cần root -> tự chuyển adbd sang root
+env.device_check = Kiểm tra thiết bị
+env.not_connect = ro.product.name='{product}' không phải Connect Wide / Standard / Lite: không có TC nào chạy được
+env.home_running = HomeScreen ({pkg}) đang chạy
+env.home_not_running = HomeScreen ({pkg}) không chạy - bật màn hình / đợi thiết bị khởi động xong
+env.no_slot = không đọc được getSlotConfig từ {provider} (adb shell không có quyền 'content call' hoặc HomeScreen chưa sẵn sàng)
+env.s2 = vùng app S2: x={l}..{r} y={t}..{b} (màn hình {w}x{h})
+env.no_home_activity = không thấy cửa sổ HomeActivity trên màn hình (màn hình tắt, hoặc app khác đang che toàn màn hình)
+env.device_cmds = lệnh trên thiết bị: am pm cmd content input uiautomator screencap dumpsys getevent sendevent
+env.device_missing_cmds = thiết bị thiếu lệnh: {cmds}
+env.screenrecord_ok = screenrecord (video từng TC)
+env.screenrecord_missing = thiết bị không có screenrecord -> không có video (dùng --video none để tắt cảnh báo)
+env.sdcard_ok = ghi được /sdcard (ảnh chụp, uiautomator, video)
+env.sdcard_bad = không ghi được /sdcard -> không chụp ảnh / dump UI / quay video được
+env.tmp_ok = ghi được /data/local/tmp (script cử chỉ 3 ngón)
+env.tmp_bad = không ghi được /data/local/tmp -> các TC 3 ngón sẽ BLOCKED
+env.touch_ok = ghi được sự kiện vào touchscreen {dev} (cử chỉ 3 ngón)
+env.touch_user = không ghi được vào {dev} và build user không có adb root -> các TC 3 ngón sẽ BLOCKED
+env.touch_later_dev = chưa ghi được vào {dev} - khi chạy thật script tự 'adb root' nếu có TC 3 ngón
+env.touch_bad = không ghi được vào {dev} kể cả sau adb root -> các TC 3 ngón sẽ BLOCKED
+env.user_build = build user: lệnh homescreen_dev_mode bị bỏ qua -> TC full screen (trừ SL_1.0.18-20) sẽ N/A
+env.no_carservice = không thấy CarService -> không giả lập được gear / safety mode (TC full screen, camera)
+env.carservice_ok = CarService (giả lập gear / safety mode qua inject-vhal-event)
+env.guide_installed = HomeScreenGuide ({pkg}) đã cài
+env.guide_will_install = HomeScreenGuide chưa cài - sẽ tự cài từ {apk} khi chạy TC full screen
+env.guide_wrong_pkg = {apk} có package '{pkg}', không phải {want} -> TC full screen sẽ BLOCKED
+env.guide_missing = chưa cài HomeScreenGuide và không có {apk} -> TC full screen sẽ BLOCKED
+env.m3p_installed = 3rd party Map ({pkg}) đã cài
+env.m3p_unreadable = không đọc được package trong {apk}
+env.m3p_reinstall = 3rd party Map: {pkg} - cài (đè) từ {apk} khi chạy W_1.0.38 / SL_1.0.47
+env.m3p_installed_from = 3rd party Map đã cài: {pkg} (từ {apk})
+env.m3p_will_install = 3rd party Map chưa cài - sẽ tự cài {pkg} từ {apk} khi chạy W_1.0.38 / SL_1.0.47
+env.m3p_other_pkg = (package trong APK là {pkg}, khác mặc định {default} - script dùng {pkg})
+env.m3p_missing = không có 3rd party Map ({apk}) -> W_1.0.38 / SL_1.0.47 sẽ N/A
+
+# ---- auto-test.sh
+main.unknown_arg = Tham số không hợp lệ: {arg} (xem: {script} --help)
+main.bad_video = --video phải là fail, all hoặc none
+main.need_python = Cần Python 3 (>= 3.6) để đọc file test case {file} - cài Python 3 rồi chạy lại (xem: {script} --check)
+main.no_tc_file = Không thấy file test case: {file} (đặt auto-test.yaml cạnh script hoặc dùng --tc-file)
+main.bad_tc_file = File test case không hợp lệ (xem dòng trên)
+main.bash_syntax = lệnh bash sai cú pháp: {err}
+main.no_tmp = Không tạo được thư mục tạm ({dir})
+main.env_not_ready = Môi trường chưa đủ để chạy: {n} lỗi - sửa theo hướng dẫn {tag} ở trên rồi chạy lại
+main.check_title = Kiểm tra môi trường trên {serial} ({n} TC)
+main.check_result = Kết quả kiểm tra môi trường: {err} lỗi, {warn} cảnh báo
+main.stop_fix = Dừng: sửa các mục {tag} ở trên rồi chạy lại (xem thêm: {script} --check)
+main.none = <không có>
+main.no_layout = không đọc được bố cục từ HomeScreen (provider getSlotConfig / HomeActivity).
+main.aborted = Bị dừng giữa chừng (TC_{tc}) -> trả lại trạng thái xe
+main.no_tc = không có TC_{tc} trong {file}
+main.no_map = không xác định được app Map (dùng --map-pkg)
+main.no_app1 = không có App 1 (dùng --app1)
+main.no_media = không có app media mặc định ({pkg}) - dùng --app1
+main.no_touch = không ghi được sự kiện vào {dev} (build {build} không cho adb root)
+main.no_guide = chưa cài được HomeScreenGuide ({pkg}) cho user {user} (thiếu {apk} hoặc cài thất bại, xem result.log)
+main.camera_on = Camera đang hiển thị (CameraLayout) nên Window bar bị ẩn - tắt Camera rồi chạy lại
+main.cannot_reset = không dựng được trạng thái ban đầu của test case
+main.image = ảnh:
+main.chmod_done = Đã cấp quyền thực thi cho {script} (lần sau chạy được bằng ./{name})
+main.chmod_failed = Không cấp được quyền thực thi cho {script} (ổ đĩa noexec hoặc không phải chủ file) - tiếp tục chạy bằng bash
+
+# ---- auto-test.yaml: texts of the test cases
+tc.no_second_app = không có app thứ hai cạnh Map
+tc.no_cancel = không tìm thấy nút Cancel
+tc.no_ok = không tìm thấy nút OK
+tc.no_map3p = chưa có 3rd party Navi/Map (dùng --map3p / --map3p-apk)
+tc.camera_skipped_13 = bỏ qua kiểm tra vì Camera không lên (Step 1/3)
+tc.camera_skipped_1 = bỏ qua kiểm tra vì Camera không lên (Step 1)
+
+# ---- tc_loader.py: errors in the test case file
+loader.or = \shoặc\s
+loader.no_closing_single = thiếu dấu ' đóng chuỗi
+loader.single_in_single = dấu ' trong chuỗi '...' phải viết thành ''
+loader.bad_escape = chuỗi "..." không hỗ trợ \\{esc} (dùng chuỗi '...')
+loader.after_double = có ký tự sau dấu " đóng chuỗi
+loader.no_closing_double = thiếu dấu " đóng chuỗi
+loader.list_one_line = danh sách [..] phải nằm trên một dòng
+loader.unsupported = cú pháp YAML không hỗ trợ: {text}
+loader.block_indent = thụt lề trong khối | không đều
+loader.bad_indent = thụt lề sai
+loader.need_key = cần dạng 'khoá: giá trị': {text}
+loader.dup_key = khoá '{k}' bị lặp
+loader.empty = file rỗng
+loader.line_not_cmd = mỗi dòng của '{what}' phải là một chuỗi lệnh
+loader.not_str_list = '{what}' phải là chuỗi hoặc danh sách chuỗi
+loader.not_list = '{what}' phải là danh sách [a, b]
+loader.bad_value = '{what}' không có giá trị '{v}' (dùng: {allowed})
+loader.no_test_cases = thiếu khoá 'test_cases:'
+loader.tcs_not_list = 'test_cases' phải là danh sách test case
+loader.tc_form = mỗi test case phải có dạng '- id: ...'
+loader.bad_key = khoá '{k}' không hợp lệ (dùng: {allowed})
+loader.no_id = test case thiếu 'id'
+loader.bad_arg = '{tid}': arg phải có dạng W_1.0.x hoặc SL_1.0.x (hoặc id TC_W_1.0.x)
+loader.id_arg = id '{tid}' không khớp với arg '{arg}' (id phải là TC_{arg})
+loader.dup_tc = '{tid}' trùng với test case ở dòng {line}
+loader.platform = platform '{platform}' không khớp với '{arg}'
+loader.drive = drive phải là LHD, RHD hoặc LHD/RHD
+loader.start = start phải là {values}
+loader.allows_camera = allows_camera phải là true hoặc false
+loader.no_steps = '{tid}' thiếu 'steps' (danh sách bước)
+loader.step_form = mỗi bước phải là mapping (action / run / checks)
+loader.bad_step_key = khoá '{k}' không hợp lệ trong bước (dùng: action, run, checks, step)
+loader.action_str = action phải là chuỗi
+loader.empty_step = bước rỗng
+loader.unreadable = không đọc được file: {err}

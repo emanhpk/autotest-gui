@@ -30,7 +30,8 @@ impl Lang {
         tr_in(self, "language.name")
     }
 
-    fn code(self) -> &'static str {
+    /// "vi" / "en": the file name of its texts, also auto-test.sh's --lang.
+    pub fn code(self) -> &'static str {
         match self {
             Lang::Vi => "vi",
             Lang::En => "en",

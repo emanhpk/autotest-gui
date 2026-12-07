@@ -6,14 +6,14 @@ make_result_dir() {
   local base dest
   # current folder, else the script's folder, else home: whichever is writable
   for base in . "$SCRIPT_DIR" "${HOME:-}"; do [ -n "$base" ] && [ -d "$base" ] && [ -w "$base" ] && break; base=""; done
-  [ -z "$base" ] && { log "[LỖI] Không có thư mục nào ghi được để lưu kết quả (thư mục hiện tại, $SCRIPT_DIR, \$HOME)"; exit 4; }
+  [ -z "$base" ] && { log "$(msg env.tag_err) $(msg results.no_writable_dir dir "$SCRIPT_DIR")"; exit 4; }
   dest="$base/TC_fullscreen_$(date +%Y%m%d_%H%M%S)"
-  mkdir -p "$dest" || { log "[LỖI] Không tạo được thư mục kết quả $dest"; exit 4; }
+  mkdir -p "$dest" || { log "$(msg env.tag_err) $(msg results.cannot_create dir "$dest")"; exit 4; }
   mv "$TMP_ROOT"/* "$TMP_ROOT"/.[!.]* "$dest"/ 2>/dev/null
   rm -rf "$TMP_ROOT"; TMP_ROOT=""
   ROOT=$dest; LOG="$ROOT/result.log"; OUT="$ROOT"
-  [ "$base" != . ] && log "Thư mục hiện tại không ghi được -> lưu kết quả ở $ROOT"
-  log "Thư mục kết quả: $ROOT"
+  [ "$base" != . ] && log "$(msg results.saved_elsewhere dir "$ROOT")"
+  log "$(msg results.dir dir "$ROOT")"
   emit result_dir path "$ROOT"
 }
 ROWS=""   # set in main: TSV of every result for report.html
@@ -28,7 +28,7 @@ record() {
     if [ "$st" != PASS ] && [ -s "$img" ]; then
       local fail="$ROOT/${st}_TC_${TC}_$name.png"
       annotate "$img" "$fail" "TC_$TC $step $st: $msg"
-      img=$fail; log "  ảnh lỗi: $fail"
+      img=$fail; log "  $(msg results.fail_image path "$fail")"
       emit image tc "$TC" step "$step" path "$fail"
     fi
   else img=""; fi
@@ -38,7 +38,7 @@ record() {
 # A step of the YAML whose last "run" command failed: its checks were skipped. FAIL, unless the command recorded a result.
 yaml_step_failed() {   # <step> <SUMMARY size before the step> <command>
   [ "${#SUMMARY[@]}" -gt "$2" ] && return
-  record "$1" FAIL "thao tác không thực hiện được: $3"
+  record "$1" FAIL "$(msg results.action_failed cmd "$3")"
 }
 
 # Copy of a screenshot with the real on-screen frames of the test apps, the app area (S2) and the error text

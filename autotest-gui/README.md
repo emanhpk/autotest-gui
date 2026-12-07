@@ -22,9 +22,10 @@ A desktop app (egui) that runs `auto-test.sh` on **Linux, macOS and Windows** in
   for the 2 test apps installed on the vehicle: HomeScreen Guide (TestFullscreen.apk) and the 3rd-party Map
   (FakeMap.apk).
 - Language: Vietnamese or English. On first launch the app asks for the language before showing the main window; the
-  choice is saved (file `language` in the app data folder) and can be changed in the top-right corner. The log and
-  `report.html` are written by `auto-test.sh`, so they stay in Vietnamese. The texts of the app are not in the code:
-  they are in `strings/vi.strings` and `strings/en.strings` (see "Texts" below).
+  choice is saved (file `language` in the app data folder) and can be changed in the top-right corner. The log, the
+  step results and the details in `report.html` follow it too: the app starts `auto-test.sh --lang vi|en` (a run
+  already going keeps its language). The texts of the app are not in the code: they are in `strings/vi.strings` and
+  `strings/en.strings`, those of the script in `../lib/strings/` (see "Texts" below).
 - Single instance: launching the app again brings the open window to the front (lock file `instance.lock` in the app
   data folder; the OS releases it when the app exits, even on a crash). On Linux Wayland (GNOME/KDE) the window is
   only raised when launched from the dock / app menu / file manager (the desktop provides an "activation token");
@@ -104,6 +105,8 @@ side_panel.used_by = {flag}\nUsed by: {tcs}
 - To fix a wording without rebuilding, put an edited copy in a `strings` folder next to the app
   (`strings/en.strings`); it replaces the built-in file (ignored if it does not parse).
 - Adding a language: a new `strings/<code>.strings`, plus the `Lang` entry and `BUILT_IN` in `src/i18n.rs`.
+- The script (`auto-test.sh`) has its own texts in `../lib/strings/<code>.strings`, same format, embedded in the app
+  with the rest of `lib/` (see `../lib/README.md`).
 
 ## Build
 

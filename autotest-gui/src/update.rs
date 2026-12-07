@@ -295,6 +295,8 @@ pub fn script_args(m: &Model, check_only: bool, tc_file: &Path, stop_file: &Path
     }
     args.extend(["--tc-file".into(), runner::bash_path(tc_file)]);
     args.extend(["--stop-file".into(), runner::bash_path(stop_file)]);
+    // the log and the step results in the app's language
+    args.extend(["--lang".into(), crate::i18n::current().code().into()]);
     args.push("--events".into());
     args
 }
@@ -458,6 +460,17 @@ mod tests {
     }
 
     #[test]
+    fn log_tags_of_both_languages() {
+        use crate::model::LineKind;
+        for line in ["[10:00:00]   [LỖI]      x", "[10:00:00]   [ERROR]    x"] {
+            assert_eq!(LineKind::of(line), LineKind::Error, "{line}");
+        }
+        for line in ["[10:00:00]   [CẢNH BÁO] x", "[10:00:00]   [WARNING]  x"] {
+            assert_eq!(LineKind::of(line), LineKind::Warning, "{line}");
+        }
+    }
+
+    #[test]
     fn run_follows_the_script_events() {
         let mut m = model();
         update(&mut m, Msg::DevicesListed(Ok(vec![device("A", "device")])));
@@ -468,6 +481,8 @@ mod tests {
         assert_eq!(&args[..5], ["W_1.0.1", "W_1.0.2", "-s", "A", "--video"]);
         assert_eq!(args.last().map(String::as_str), Some("--events"));
         assert!(args.windows(2).any(|w| w[0] == "--tc-file" && w[1] == "/s/auto-test.yaml"));
+        // the script writes the log in the app's language
+        assert!(args.windows(2).any(|w| w[0] == "--lang" && w[1] == crate::i18n::current().code()));
         assert_eq!(m.tcs[0].status, Status::Pending);
 
         update(&mut m, Msg::ScriptLine("[10:00:00] some log".into()));
