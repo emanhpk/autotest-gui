@@ -1,0 +1,2771 @@
+# Test case của auto-test.sh - file mặc định (auto-test.yaml cạnh auto-test.sh), chọn file khác bằng --tc-file FILE.
+# Danh sách TC, thứ tự chạy và các bước của từng TC đều lấy từ file này; auto-test.sh chỉ còn phần thư viện
+# (đọc thiết bị, thao tác, kiểm tra, báo cáo). Sửa file này không cần sửa script / build lại ứng dụng GUI.
+#
+# Mỗi test case (trong test_cases):
+#   id        TC_W_1.0.x | TC_SL_1.0.x (bắt buộc, không trùng)
+#   arg       tên dùng trên dòng lệnh, mặc định = id bỏ "TC_"           platform  W | SL (phải khớp với id)
+#   drive     LHD | RHD | LHD/RHD (mặc định) - máy khác phía lái thì TC là N/A
+#   requires  app TC cần (ghi chú, chưa dùng để kiểm tra)                title / description  ghi chú tự do
+#   setup     lệnh chạy trước bước đầu tiên (local biến, precondition 1|0 [on|off], ...)
+#   steps     danh sách bước, mỗi bước:
+#     action  dòng log của bước ("Step 1: ..."), được đặt trong "..." của bash nên dùng được $VAR / $(...)
+#     run     lệnh thao tác (launch, swipe_window_bar, hide_bars, dtap3, swipe3, vhal, sleep, ...)
+#     checks  lệnh kiểm tra (expect_layout, expect_full, expect_popup, expect_toast, expect_wbar, ...)
+#     step    tên bước khi ghi FAIL (mặc định: tham số đầu của check đầu tiên, vd Step1)
+#     -> chạy run rồi checks; nếu lệnh run cuối cùng lỗi (exit != 0) thì bỏ qua checks và ghi FAIL cho bước
+#        (trừ khi lệnh đó đã tự ghi kết quả, vd hide_bars).
+#   cleanup   lệnh chạy sau bước cuối
+# Mỗi lệnh là một dòng bash; nên viết trong '...' (dấu ' bên trong viết thành ''), lệnh nhiều dòng dùng khối |-.
+# Phần "suite" chỉ để tham khảo, script chưa đọc.
+suite:
+  name: HomeScreen Automation Test Suite
+  script: ./auto-test.sh
+  platforms:
+    W: [connect_w, connect_wide, connect_w_rs4, connect_w_rs4_cn]
+    SL: [connect_s, connect_s_14, connect_l]
+  apps:
+    home_pkg: ai.umos.homescreen
+    guide_pkg: com.hmg.homescreen.sample
+    navi_default: com.autoever.navi
+    app1_default: com.android.car.media/com.hyundai.mediacenter.gateway.MediaDefaultActivity
+    sl_app_candidates: [ai.umos.radioapp, com.mobis.app.bluetoothmusic, com.hmg.app.car.btaudio]
+    landscape_candidates: [com.mobis.app.manual, ai.umos.vehiclecontrol]
+    camera_candidates: [com.lge.app.car.camerahmi, com.mobis.app.bvmcamera, com.mobis.app.extcamera]
+    map3p_default: com.example.play/.MainActivity
+  vhal_properties:
+    gear_position: 557875794
+    vehicle_safety_mode: 557876021
+    vehicle_safety_mode_ready: 557876022
+    hev_staymode: 557875574
+test_cases:
+
+  # ---- Window layout (TC_W_1.0.1 ..): no fullscreen / safety mode needed, only the app layout is checked ----
+  # TC_W_1.0.1  Layout Type A: landscape-only app -> App 2-Cell, Map 1-Cell, Window bar shown
+  - id: TC_W_1.0.1
+    arg: W_1.0.1
+    platform: W
+    drive: LHD/RHD
+    requires: [lapp]
+    steps:
+      - action: 'Step 1: Launch landscape-only app (${LAPP%%/*})'
+        run:
+          - 'launch "$LAPP"'
+          - 'log "  requestedOrientation=$(requested_orientation "${LAPP%%/*}")"'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 1 "${LAPP%%/*}" 2'
+
+  # TC_W_1.0.2 (LHD) / TC_W_1.0.3 (RHD)  Layout Type C: portrait app -> 1-Cell; swipe Window bar toward Map -> 2-Cell
+  - id: TC_W_1.0.2
+    arg: W_1.0.2
+    platform: W
+    drive: LHD
+    requires: []
+    steps:
+      - action: 'Step 1: Launch portrait app (${APP1%%/*})'
+        run:
+          - 'launch "$APP1"'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 2 "${APP1%%/*}" 1'
+      - action: 'Step 2: Touch Window bar then swipe $([ "$DRIVE" = LHD ] && echo left || echo right)'
+        run:
+          - 'swipe_window_bar toward_map "${APP1%%/*}"'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 1 "${APP1%%/*}" 2'
+
+  # TC_W_1.0.2 (LHD) / TC_W_1.0.3 (RHD)  Layout Type C: portrait app -> 1-Cell; swipe Window bar toward Map -> 2-Cell
+  - id: TC_W_1.0.3
+    arg: W_1.0.3
+    platform: W
+    drive: RHD
+    requires: []
+    steps:
+      - action: 'Step 1: Launch portrait app (${APP1%%/*})'
+        run:
+          - 'launch "$APP1"'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 2 "${APP1%%/*}" 1'
+      - action: 'Step 2: Touch Window bar then swipe $([ "$DRIVE" = LHD ] && echo left || echo right)'
+        run:
+          - 'swipe_window_bar toward_map "${APP1%%/*}"'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 1 "${APP1%%/*}" 2'
+
+  # TC_W_1.0.4  Window bar stays between the 1st and 2nd cell after left, left, right, right swipes
+  - id: TC_W_1.0.4
+    arg: W_1.0.4
+    platform: W
+    drive: LHD
+    requires: []
+    setup:
+      - 'local o m i dir'
+      - 'o=$(other_pkg)'
+      - '[ -z "$o" ] && { record Step1 BLOCKED "không có app thứ hai cạnh Map"; return; }'
+      - 'i=0'
+    steps:
+      - run:
+          - |-
+              for dir in left left right; do
+                i=$((i+1)); log "Step $i: Touch Window bar then swipe $dir"
+                m=$(swipe_bar_phys $dir "$o"); expect_layout Step$i "$MAP_PKG" "$m" "$o" $((3-m))
+              done
+      # Step 4: swipe again at the 2-Cell limit -> Map grows to 3-Cell, the other app is hidden (expected behaviour)
+      - action: 'Step 4: Touch Window bar then swipe right (Map 3-Cell, $(basename "${o##*.}") hidden)'
+        run:
+          - 'swipe_bar_phys right "$o" >/dev/null'
+        checks:
+          - 'expect_layout Step4 "$MAP_PKG" 3'
+
+  # ---- Full screen (TC_W_1.0.5 .. 1.0.9) ----
+  - id: TC_W_1.0.5
+    arg: W_1.0.5
+    platform: W
+    drive: LHD/RHD
+    requires: [guide_pkg]
+    setup:
+      - 'precondition 1'
+    steps:
+      - action: 'Step 1: Launch HomeScreenGuide'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 2 "$GUIDE_PKG" 1'
+      - action: 'Step 2: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step2'
+        checks:
+          - 'expect_full Step2 S1S2'
+      - action: 'Step 3: Select Show SystemBars and exit'
+        run:
+          - 'show_bars Step3'
+        checks:
+          - 'expect_layout Step3 "$MAP_PKG" 2 "$GUIDE_PKG" 1'
+
+  - id: TC_W_1.0.6
+    arg: W_1.0.6
+    platform: W
+    drive: LHD/RHD
+    requires: [guide_pkg]
+    setup:
+      - 'precondition 1'
+    steps:
+      - action: 'Step 1: Launch HomeScreenGuide'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 2 "$GUIDE_PKG" 1'
+      - action: 'Step 2: Touch Window Bar and swipe toward Map ($([ "$DRIVE" = LHD ] && echo left || echo right))'
+        run:
+          - 'swipe_window_bar toward_map "$GUIDE_PKG"'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 1 "$GUIDE_PKG" 2'
+      - action: 'Step 3: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step3'
+        checks:
+          - 'expect_full Step3 S1S2'
+      - action: 'Step 4: Select Show SystemBars and exit'
+        run:
+          - 'show_bars Step4'
+        checks:
+          - 'expect_layout Step4 "$MAP_PKG" 1 "$GUIDE_PKG" 2'
+
+  - id: TC_W_1.0.7
+    arg: W_1.0.7
+    platform: W
+    drive: LHD/RHD
+    requires: [guide_pkg]
+    setup:
+      - 'precondition 0'
+    steps:
+      - action: 'Step 1: Launch HomeScreenGuide'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 2 "$GUIDE_PKG" 1'
+      - action: 'Step 2: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step2'
+        checks:
+          - 'expect_popup Step2'
+      - action: 'Step 3: Click Cancel (Use App Screen Only)'
+        run:
+          - 'if tap_node ''id/btn_cancel$'' cancel; then sleep 2; expect_full Step3 S2; else record Step3 FAIL "không tìm thấy nút Cancel"; fi'
+      - action: 'Step 4: Select Show SystemBars and exit'
+        run:
+          - 'show_bars Step4'
+        checks:
+          - 'expect_layout Step4 "$MAP_PKG" 2 "$GUIDE_PKG" 1'
+      - run:
+          - 'vhal $P_SAFETY 0 1'
+
+  - id: TC_W_1.0.8
+    arg: W_1.0.8
+    platform: W
+    drive: LHD/RHD
+    requires: [guide_pkg]
+    setup:
+      - 'precondition 0'
+    steps:
+      - action: 'Step 1: Launch HomeScreenGuide'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 2 "$GUIDE_PKG" 1'
+      - action: 'Step 2: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step2'
+        checks:
+          - 'expect_popup Step2'
+      - action: 'Step 3: Click OK (Use Full Screen) + safety mode ON within 2s'
+        run:
+          - |-
+              if tap_node 'id/btn_confirm$' ok; then vhal $P_SAFETY 0 1; sleep 2; expect_full Step3 S1S2
+              else record Step3 FAIL "không tìm thấy nút OK"; vhal $P_SAFETY 0 1; fi
+      - action: 'Step 4: Select Show SystemBars and exit'
+        run:
+          - 'show_bars Step4'
+        checks:
+          - 'expect_layout Step4 "$MAP_PKG" 2 "$GUIDE_PKG" 1'
+
+  - id: TC_W_1.0.9
+    arg: W_1.0.9
+    platform: W
+    drive: LHD/RHD
+    requires: [guide_pkg]
+    setup:
+      - 'precondition 1'
+    steps:
+      - action: 'Step 1: Launch HomeScreenGuide'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 2 "$GUIDE_PKG" 1'
+      - action: 'Step 2: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step2'
+        checks:
+          - 'expect_full Step2 S1S2'
+      - action: 'Step 3: Change gear not P'
+        run:
+          - 'vhal $P_GEAR 0 1'
+          - 'sleep 2'
+        checks:
+          - 'expect_full Step3 S2'
+    cleanup:
+      - 'log "  Cleanup: gear P + Show SystemBars"'
+      - 'vhal $P_GEAR 0 0'
+      - 'sleep 2'
+      - 'show_bars Cleanup >/dev/null'
+
+  # TC_W_1.0.10 (LHD) / TC_W_1.0.11 (RHD)  All window layouts, case 1: launch App 1, then swipe the Window bar twice
+  #   (1.0.10: left, right   1.0.11: right, left)  -> Map 2/App1 1, Map 1/App1 2, Map 2/App1 1
+  - id: TC_W_1.0.10
+    arg: W_1.0.10
+    platform: W
+    drive: LHD
+    requires: []
+    setup:
+      - 'local m i=1 dir'
+    steps:
+      - action: 'Step 1: Launch App 1 (${APP1%%/*})'
+        run:
+          - 'launch "$APP1"'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 2 "${APP1%%/*}" 1'
+      - run:
+          - |-
+              for dir in left right; do
+                i=$((i+1)); log "Step $i: Touch Window bar then swipe $dir"
+                m=$(swipe_bar_phys $dir "${APP1%%/*}"); expect_layout Step$i "$MAP_PKG" "$m" "${APP1%%/*}" $((3-m))
+              done
+
+  # TC_W_1.0.10 (LHD) / TC_W_1.0.11 (RHD)  All window layouts, case 1: launch App 1, then swipe the Window bar twice
+  #   (1.0.10: left, right   1.0.11: right, left)  -> Map 2/App1 1, Map 1/App1 2, Map 2/App1 1
+  - id: TC_W_1.0.11
+    arg: W_1.0.11
+    platform: W
+    drive: RHD
+    requires: []
+    setup:
+      - 'local m i=1 dir'
+    steps:
+      - action: 'Step 1: Launch App 1 (${APP1%%/*})'
+        run:
+          - 'launch "$APP1"'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 2 "${APP1%%/*}" 1'
+      - run:
+          - |-
+              for dir in right left; do
+                i=$((i+1)); log "Step $i: Touch Window bar then swipe $dir"
+                m=$(swipe_bar_phys $dir "${APP1%%/*}"); expect_layout Step$i "$MAP_PKG" "$m" "${APP1%%/*}" $((3-m))
+              done
+
+  # TC_W_1.0.12  Case 2: launch landscape-only app -> Window bar shown between Map and the app
+  - id: TC_W_1.0.12
+    arg: W_1.0.12
+    platform: W
+    drive: LHD/RHD
+    requires: [lapp]
+    steps:
+      - action: 'Step 1: Launch landscape-only app (${LAPP%%/*})'
+        run:
+          - 'launch "$LAPP"'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 1 "${LAPP%%/*}" 2'
+
+  # the swipe direction that moves toward the other side: LHD -> Map (left) swipes right, RHD -> Map (right) swipes left
+  - id: TC_W_1.0.13
+    arg: W_1.0.13
+    platform: W
+    drive: LHD
+    requires: []
+    setup:
+      - 'local who=map dir=right a="${APP1%%/*}" target'
+    steps:
+      - action: 'Step 1: Map 2-Cell + App 1 1-Cell (Map on the driver side)'
+        run:
+          - 'launch "$APP1"'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 2 "$a" 1'
+      - run:
+          - '[ "$who" = map ] && target="$MAP_PKG" || target="$a"'
+      - action: 'Step 2: Touch 3 fingers on $who window then swipe $dir'
+        run:
+          - 'swipe3 "$target" "$dir"'
+        checks:
+          # swapped: App 1 now on the driver side, Map on the other side
+          - 'expect_layout Step2 "$a" 1 "$MAP_PKG" 2'
+
+  # ---- Window positioning: 3-finger swipe swaps the two apps ----
+  # w_swap_map <side>: Map landscape(2) + App 1 portrait(1); 3 fingers on <who> swipe <dir> -> App 1 + Map swap sides
+  - id: TC_W_1.0.14
+    arg: W_1.0.14
+    platform: W
+    drive: RHD
+    requires: []
+    setup:
+      - 'local who=map dir=left a="${APP1%%/*}" target'
+    steps:
+      - action: 'Step 1: Map 2-Cell + App 1 1-Cell (Map on the driver side)'
+        run:
+          - 'launch "$APP1"'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 2 "$a" 1'
+      - run:
+          - '[ "$who" = map ] && target="$MAP_PKG" || target="$a"'
+      - action: 'Step 2: Touch 3 fingers on $who window then swipe $dir'
+        run:
+          - 'swipe3 "$target" "$dir"'
+        checks:
+          # swapped: App 1 now on the driver side, Map on the other side
+          - 'expect_layout Step2 "$a" 1 "$MAP_PKG" 2'
+
+  # ---- Window positioning: 3-finger swipe swaps the two apps ----
+  # w_swap_map <side>: Map landscape(2) + App 1 portrait(1); 3 fingers on <who> swipe <dir> -> App 1 + Map swap sides
+  - id: TC_W_1.0.15
+    arg: W_1.0.15
+    platform: W
+    drive: LHD
+    requires: []
+    setup:
+      - 'local who=app1 dir=left a="${APP1%%/*}" target'
+    steps:
+      - action: 'Step 1: Map 2-Cell + App 1 1-Cell (Map on the driver side)'
+        run:
+          - 'launch "$APP1"'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 2 "$a" 1'
+      - run:
+          - '[ "$who" = map ] && target="$MAP_PKG" || target="$a"'
+      - action: 'Step 2: Touch 3 fingers on $who window then swipe $dir'
+        run:
+          - 'swipe3 "$target" "$dir"'
+        checks:
+          # swapped: App 1 now on the driver side, Map on the other side
+          - 'expect_layout Step2 "$a" 1 "$MAP_PKG" 2'
+
+  # ---- Window positioning: 3-finger swipe swaps the two apps ----
+  # w_swap_map <side>: Map landscape(2) + App 1 portrait(1); 3 fingers on <who> swipe <dir> -> App 1 + Map swap sides
+  - id: TC_W_1.0.16
+    arg: W_1.0.16
+    platform: W
+    drive: RHD
+    requires: []
+    setup:
+      - 'local who=app1 dir=right a="${APP1%%/*}" target'
+    steps:
+      - action: 'Step 1: Map 2-Cell + App 1 1-Cell (Map on the driver side)'
+        run:
+          - 'launch "$APP1"'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 2 "$a" 1'
+      - run:
+          - '[ "$who" = map ] && target="$MAP_PKG" || target="$a"'
+      - action: 'Step 2: Touch 3 fingers on $who window then swipe $dir'
+        run:
+          - 'swipe3 "$target" "$dir"'
+        checks:
+          # swapped: App 1 now on the driver side, Map on the other side
+          - 'expect_layout Step2 "$a" 1 "$MAP_PKG" 2'
+
+  # 1.0.17/1.0.18 (LHD): App 1 landscape 2-Cell on the driver side + Map portrait 1-Cell; 3 fingers swipe right -> Map 1-Cell left, App 1 2-Cell right
+  - id: TC_W_1.0.17
+    arg: W_1.0.17
+    platform: W
+    drive: LHD
+    requires: [lapp]
+    setup:
+      - 'local who=app1 dir=right l="${LAPP%%/*}" target'
+    steps:
+      - action: 'Step 1: Launch landscape-only app, then swap so the app is 2-Cell on the driver side'
+        run:
+          - 'launch "$LAPP"'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 1 "$l" 2'
+      - run:
+          - 'swipe3 "$MAP_PKG" $([ "$DRIVE" = LHD ] && echo right || echo left) >/dev/null'
+        checks:
+          - 'expect_layout Step1b "$l" 2 "$MAP_PKG" 1'
+      - run:
+          - '[ "$who" = map ] && target="$MAP_PKG" || target="$l"'
+      - action: 'Step 2: Touch 3 fingers on $who window then swipe $dir'
+        run:
+          - 'swipe3 "$target" "$dir"'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 1 "$l" 2'
+
+  # 1.0.17/1.0.18 (LHD): App 1 landscape 2-Cell on the driver side + Map portrait 1-Cell; 3 fingers swipe right -> Map 1-Cell left, App 1 2-Cell right
+  - id: TC_W_1.0.18
+    arg: W_1.0.18
+    platform: W
+    drive: LHD
+    requires: [lapp]
+    setup:
+      - 'local who=map dir=left l="${LAPP%%/*}" target'
+    steps:
+      - action: 'Step 1: Launch landscape-only app, then swap so the app is 2-Cell on the driver side'
+        run:
+          - 'launch "$LAPP"'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 1 "$l" 2'
+      - run:
+          - 'swipe3 "$MAP_PKG" $([ "$DRIVE" = LHD ] && echo right || echo left) >/dev/null'
+        checks:
+          - 'expect_layout Step1b "$l" 2 "$MAP_PKG" 1'
+      - run:
+          - '[ "$who" = map ] && target="$MAP_PKG" || target="$l"'
+      - action: 'Step 2: Touch 3 fingers on $who window then swipe $dir'
+        run:
+          - 'swipe3 "$target" "$dir"'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 1 "$l" 2'
+
+  # 1.0.19 (LHD) / 1.0.20 (RHD): Map 2-Cell (driver side) + App 1 1-Cell; tap Window bar -> App 1 on the driver side, Map 2-Cell
+  - id: TC_W_1.0.19
+    arg: W_1.0.19
+    platform: W
+    drive: LHD
+    requires: []
+    setup:
+      - 'local a="${APP1%%/*}"'
+    steps:
+      - action: 'Step 1: Map 2-Cell + App 1 1-Cell (Map on the driver side)'
+        run:
+          - 'launch "$APP1"'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 2 "$a" 1'
+      - action: 'Step 2: Touch on Window bar'
+        run:
+          - 'tap_window_bar "$a"'
+        checks:
+          - 'expect_layout Step2 "$a" 1 "$MAP_PKG" 2'
+
+  # 1.0.19 (LHD) / 1.0.20 (RHD): Map 2-Cell (driver side) + App 1 1-Cell; tap Window bar -> App 1 on the driver side, Map 2-Cell
+  - id: TC_W_1.0.20
+    arg: W_1.0.20
+    platform: W
+    drive: RHD
+    requires: []
+    setup:
+      - 'local a="${APP1%%/*}"'
+    steps:
+      - action: 'Step 1: Map 2-Cell + App 1 1-Cell (Map on the driver side)'
+        run:
+          - 'launch "$APP1"'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 2 "$a" 1'
+      - action: 'Step 2: Touch on Window bar'
+        run:
+          - 'tap_window_bar "$a"'
+        checks:
+          - 'expect_layout Step2 "$a" 1 "$MAP_PKG" 2'
+
+  # 1.0.21 (LHD): landscape-only app 2-Cell on the driver side + Map 1-Cell; tap Window bar -> Map 1-Cell on the driver side
+  - id: TC_W_1.0.21
+    arg: W_1.0.21
+    platform: W
+    drive: LHD
+    requires: [lapp]
+    setup:
+      - 'local l="${LAPP%%/*}"'
+    steps:
+      - action: 'Step 1: Landscape-only app 2-Cell on the driver side + Map 1-Cell'
+        run:
+          - 'launch "$LAPP"'
+          - 'swipe3 "$MAP_PKG" $([ "$DRIVE" = LHD ] && echo right || echo left) >/dev/null'
+        checks:
+          - 'expect_layout Step1 "$l" 2 "$MAP_PKG" 1'
+      - action: 'Step 2: Touch on Window bar'
+        run:
+          - 'tap_window_bar "$l"'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 1 "$l" 2'
+
+  # 1.0.22: App 1 landscape (2-Cell, driver side) + Map portrait -> double tap App 1 -> App 1 1-Cell + Map 2-Cell
+  - id: TC_W_1.0.22
+    arg: W_1.0.22
+    platform: W
+    drive: LHD/RHD
+    requires: []
+    setup:
+      - 'local a="${APP1%%/*}"'
+    steps:
+      - action: 'Step 1: App 1 2-Cell (driver side) + Map 1-Cell'
+        run:
+          - 'w_resize_setup 2'
+      - action: 'Step 2: Double tap App 1 window'
+        run:
+          - 'dtap3 "$a"'
+          - 'sleep 3'
+        checks:
+          - 'expect_layout Step2 "$a" 1 "$MAP_PKG" 2'
+
+  # 1.0.23: App 1 portrait (1-Cell, driver side) + Map landscape -> double tap App 1 -> App 1 2-Cell + Map 1-Cell
+  - id: TC_W_1.0.23
+    arg: W_1.0.23
+    platform: W
+    drive: LHD/RHD
+    requires: []
+    setup:
+      - 'local a="${APP1%%/*}"'
+    steps:
+      - action: 'Step 1: App 1 1-Cell (driver side) + Map 2-Cell'
+        run:
+          - 'w_resize_setup 1'
+      - action: 'Step 2: Double tap App 1 window'
+        run:
+          - 'dtap3 "$a"'
+          - 'sleep 3'
+        checks:
+          - 'expect_layout Step2 "$a" 2 "$MAP_PKG" 1'
+
+  # 1.0.24: Map 1-Cell (driver side) + landscape-only app 2-Cell -> double tap the app -> Toast, layout unchanged
+  - id: TC_W_1.0.24
+    arg: W_1.0.24
+    platform: W
+    drive: LHD/RHD
+    requires: [lapp]
+    setup:
+      - 'local l="${LAPP%%/*}"'
+    steps:
+      - action: 'Step 1: Map 1-Cell + landscape-only app 2-Cell'
+        run:
+          - 'launch "$LAPP"'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 1 "$l" 2'
+      - action: 'Step 2: Double tap landscape-only app window'
+        run:
+          - 'dtap3 "$l"'
+        checks:
+          - 'expect_toast Step2 RESIZE_NOT_SUPPORTED "$TOAST_RESIZE"'
+      - run:
+          - 'sleep 3'
+        checks:
+          - 'expect_layout Step3 "$MAP_PKG" 1 "$l" 2'
+
+  # 1.0.25: landscape-only app 2-Cell (driver side) + Map 1-Cell -> double tap the app -> Toast, layout unchanged
+  - id: TC_W_1.0.25
+    arg: W_1.0.25
+    platform: W
+    drive: LHD/RHD
+    requires: [lapp]
+    setup:
+      - 'local l="${LAPP%%/*}"'
+    steps:
+      - action: 'Step 1: Landscape-only app 2-Cell (driver side) + Map 1-Cell'
+        run:
+          - 'launch "$LAPP"'
+          - 'swipe3 "$MAP_PKG" $([ "$DRIVE" = LHD ] && echo right || echo left) >/dev/null'
+        checks:
+          - 'expect_layout Step1 "$l" 2 "$MAP_PKG" 1'
+      - action: 'Step 2: Double tap landscape-only app window'
+        run:
+          - 'dtap3 "$l"'
+        checks:
+          - 'expect_toast Step2 RESIZE_NOT_SUPPORTED "$TOAST_RESIZE"'
+      - run:
+          - 'sleep 3'
+        checks:
+          - 'expect_layout Step3 "$l" 2 "$MAP_PKG" 1'
+
+  # 1.0.26 (LHD) / 1.0.27 (RHD): Map 2-Cell on the driver side, media center 1-Cell on the other side, Window bar between
+  - id: TC_W_1.0.26
+    arg: W_1.0.26
+    platform: W
+    drive: LHD
+    requires: []
+    steps:
+      - action: 'Step 1: Vehicle first boots'
+        run:
+          - 'first_boot'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 2 "${APP1%%/*}" 1'
+
+  # 1.0.26 (LHD) / 1.0.27 (RHD): Map 2-Cell on the driver side, media center 1-Cell on the other side, Window bar between
+  - id: TC_W_1.0.27
+    arg: W_1.0.27
+    platform: W
+    drive: RHD
+    requires: []
+    steps:
+      - action: 'Step 1: Vehicle first boots'
+        run:
+          - 'first_boot'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 2 "${APP1%%/*}" 1'
+
+  # ---- App terminate: 3-finger swipe down on the app window ----
+  # 1.0.28 (LHD) General case 1: App 1, App 2 (hides App 1), close App 2 -> App 1 restored, close App 1 -> media center
+  - id: TC_W_1.0.28
+    arg: W_1.0.28
+    platform: W
+    drive: LHD
+    requires: [ax1, ax2]
+    setup:
+      - 'local a1="${AX1%%/*}" a2="${AX2%%/*}" m="${APP1%%/*}"'
+    steps:
+      - action: 'Step 0: Vehicle first boots'
+        run:
+          - 'first_boot'
+      - action: 'Step 1: Launch App 1 ($a1)'
+        run:
+          - 'launch "$AX1"'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 2 "$a1" 1'
+      - action: 'Step 2: Launch App 2 ($a2)'
+        run:
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 2 "$a2" 1'
+      - action: 'Step 3: 3 fingers swipe down on App 2'
+        run:
+          - 'swipe3_down "$a2"'
+        checks:
+          - 'expect_layout Step3 "$MAP_PKG" 2 "$a1" 1'
+      - action: 'Step 4: 3 fingers swipe down on App 1'
+        run:
+          - 'swipe3_down "$a1"'
+        checks:
+          - 'expect_layout Step4 "$MAP_PKG" 2 "$m" 1'
+
+  # 1.0.29 (LHD): Map 1-Cell + App 1 2-Cell; swipe Window bar right -> Map 2 + App 1 1; launch App 2 -> Map 2 + App 2 1
+  - id: TC_W_1.0.29
+    arg: W_1.0.29
+    platform: W
+    drive: LHD
+    requires: [ax1, ax2]
+    setup:
+      - 'local a1="${AX1%%/*}" a2="${AX2%%/*}"'
+    steps:
+      - action: 'Step 1: Map 1-Cell + App 1 2-Cell'
+        run:
+          - 'w_map_ax1 1'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 1 "$a1" 2'
+      - action: 'Step 2: Touch Window bar and swipe right'
+        run:
+          - 'swipe_window_bar toward_other "$a1"'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 2 "$a1" 1'
+      - action: 'Step 3: Launch App 2 ($a2)'
+        run:
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step3 "$MAP_PKG" 2 "$a2" 1'
+
+  # 1.0.30 / 1.0.31: launch App 1 again while it is already on screen -> no reaction (layout unchanged)
+  - id: TC_W_1.0.30
+    arg: W_1.0.30
+    platform: W
+    drive: LHD/RHD
+    requires: [ax1]
+    setup:
+      - 'local a1="${AX1%%/*}"'
+    steps:
+      - action: 'Step 1: Map 2-Cell + App 1 $((3-2))-Cell'
+        run:
+          - 'w_map_ax1 2'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 2 "$a1" $((3-2))'
+      - action: 'Step 2: Launch App 1 again'
+        run:
+          - 'launch "$AX1"'
+          - 'sleep 2'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 2 "$a1" $((3-2))'
+
+  # 1.0.30 / 1.0.31: launch App 1 again while it is already on screen -> no reaction (layout unchanged)
+  - id: TC_W_1.0.31
+    arg: W_1.0.31
+    platform: W
+    drive: LHD/RHD
+    requires: [ax1]
+    setup:
+      - 'local a1="${AX1%%/*}"'
+    steps:
+      - action: 'Step 1: Map 1-Cell + App 1 $((3-1))-Cell'
+        run:
+          - 'w_map_ax1 1'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 1 "$a1" $((3-1))'
+      - action: 'Step 2: Launch App 1 again'
+        run:
+          - 'launch "$AX1"'
+          - 'sleep 2'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 1 "$a1" $((3-1))'
+
+  # 1.0.32 (LHD) / 1.0.33 (RHD) Case 2: Map 2 + media 1; launch landscape-only app -> Map 1 + L-only 2; launch App 2 -> Map 2 + App 2 1
+  - id: TC_W_1.0.32
+    arg: W_1.0.32
+    platform: W
+    drive: LHD
+    requires: [lapp, ax2]
+    setup:
+      - 'local l="${LAPP%%/*}" a2="${AX2%%/*}"'
+    steps:
+      - action: 'Step 1: Map 2-Cell + media 1-Cell'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 2 "${APP1%%/*}" 1'
+      - action: 'Step 2: Launch landscape-only app (${l})'
+        run:
+          - 'launch "$LAPP"'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 1 "$l" 2'
+      - action: 'Step 3: Launch App 2 ($a2)'
+        run:
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step3 "$MAP_PKG" 2 "$a2" 1'
+
+  # 1.0.32 (LHD) / 1.0.33 (RHD) Case 2: Map 2 + media 1; launch landscape-only app -> Map 1 + L-only 2; launch App 2 -> Map 2 + App 2 1
+  - id: TC_W_1.0.33
+    arg: W_1.0.33
+    platform: W
+    drive: RHD
+    requires: [lapp, ax2]
+    setup:
+      - 'local l="${LAPP%%/*}" a2="${AX2%%/*}"'
+    steps:
+      - action: 'Step 1: Map 2-Cell + media 1-Cell'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 2 "${APP1%%/*}" 1'
+      - action: 'Step 2: Launch landscape-only app (${l})'
+        run:
+          - 'launch "$LAPP"'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 1 "$l" 2'
+      - action: 'Step 3: Launch App 2 ($a2)'
+        run:
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step3 "$MAP_PKG" 2 "$a2" 1'
+
+  # 1.0.34 (LHD) / 1.0.35 (RHD): Map 1 + App 1 2; launch landscape-only app -> Map 1 + L-only 2; launch App 2 -> Map 1 + App 2 2
+  - id: TC_W_1.0.34
+    arg: W_1.0.34
+    platform: W
+    drive: LHD
+    requires: [lapp, ax1, ax2]
+    setup:
+      - 'local a1="${AX1%%/*}" l="${LAPP%%/*}" a2="${AX2%%/*}"'
+    steps:
+      - action: 'Step 1: Map 1-Cell + App 1 2-Cell'
+        run:
+          - 'w_map_ax1 1'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 1 "$a1" 2'
+      - action: 'Step 2: Launch landscape-only app (${l})'
+        run:
+          - 'launch "$LAPP"'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 1 "$l" 2'
+      - action: 'Step 3: Launch App 2 ($a2)'
+        run:
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step3 "$MAP_PKG" 1 "$a2" 2'
+
+  # 1.0.34 (LHD) / 1.0.35 (RHD): Map 1 + App 1 2; launch landscape-only app -> Map 1 + L-only 2; launch App 2 -> Map 1 + App 2 2
+  - id: TC_W_1.0.35
+    arg: W_1.0.35
+    platform: W
+    drive: RHD
+    requires: [lapp, ax1, ax2]
+    setup:
+      - 'local a1="${AX1%%/*}" l="${LAPP%%/*}" a2="${AX2%%/*}"'
+    steps:
+      - action: 'Step 1: Map 1-Cell + App 1 2-Cell'
+        run:
+          - 'w_map_ax1 1'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 1 "$a1" 2'
+      - action: 'Step 2: Launch landscape-only app (${l})'
+        run:
+          - 'launch "$LAPP"'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 1 "$l" 2'
+      - action: 'Step 3: Launch App 2 ($a2)'
+        run:
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step3 "$MAP_PKG" 1 "$a2" 2'
+
+  # 1.0.36 (LHD): Map 2 + App 1 1; launch landscape-only app -> Map 1 + L-only 2; launch App 2 -> Map 2 + App 2 1
+  - id: TC_W_1.0.36
+    arg: W_1.0.36
+    platform: W
+    drive: LHD
+    requires: [lapp, ax1, ax2]
+    setup:
+      - 'local a1="${AX1%%/*}" l="${LAPP%%/*}" a2="${AX2%%/*}"'
+    steps:
+      - action: 'Step 1: Map 2-Cell + App 1 1-Cell'
+        run:
+          - 'w_map_ax1 2'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 2 "$a1" 1'
+      - action: 'Step 2: Launch landscape-only app (${l})'
+        run:
+          - 'launch "$LAPP"'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 1 "$l" 2'
+      - action: 'Step 3: Launch App 2 ($a2)'
+        run:
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step3 "$MAP_PKG" 2 "$a2" 1'
+
+  # ---- Navi / Map cases ----
+  # 1.0.38 (LHD): landscape app 2-Cell on the driver side + HMG Navi 1-Cell; launch 3rd party Navi/Map 1 -> it takes the Navi slot
+  - id: TC_W_1.0.38
+    arg: W_1.0.38
+    platform: W
+    drive: LHD
+    requires: [lapp, map3p]
+    setup:
+      - 'local l="${LAPP%%/*}"'
+      - '[ -z "$M3P" ] && { record "-" BLOCKED "chưa có 3rd party Navi/Map (dùng --map3p / --map3p-apk)"; return; }'
+    steps:
+      - action: 'Step 1: Landscape app 2-Cell (driver side) + HMG Navi 1-Cell'
+        run:
+          - 'launch "$LAPP"'
+          - 'swipe3 "$MAP_PKG" $([ "$DRIVE" = LHD ] && echo right || echo left) >/dev/null'
+        checks:
+          - 'expect_layout Step1 "$l" 2 "$MAP_PKG" 1'
+      - action: 'Step 2: Launch 3rd party Navi/Map 1 (${M3P%%/*})'
+        run:
+          - 'launch "$M3P"'
+        checks:
+          - 'expect_layout Step2 "$l" 2 "${M3P%%/*}" 1'
+
+  # ---- Media cases: a second media app replaces the first one in the same slot ----
+  # 1.0.39 (LHD): Map 2 + Media 1; launch Media 2 (radio) -> Map 2 + Media 2 1
+  - id: TC_W_1.0.39
+    arg: W_1.0.39
+    platform: W
+    drive: LHD
+    requires: [ax2]
+    setup:
+      - 'local m="${APP1%%/*}" m2="${AX2%%/*}"'
+    steps:
+      - action: 'Step 1: Map 2-Cell + Media 1-Cell'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 2 "$m" 1'
+      - action: 'Step 2: Launch Media 2 app ($m2)'
+        run:
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 2 "$m2" 1'
+
+  # 1.0.40 (LHD): Map 1 + Media 2; launch Media 2 (radio) -> Map 1 + Media 2 2
+  - id: TC_W_1.0.40
+    arg: W_1.0.40
+    platform: W
+    drive: LHD
+    requires: [ax2]
+    setup:
+      - 'local m="${APP1%%/*}" m2="${AX2%%/*}"'
+    steps:
+      - action: 'Step 1: Map 1-Cell + Media 2-Cell'
+        run:
+          - 'swipe_window_bar toward_map "$m" >/dev/null'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 1 "$m" 2'
+      - action: 'Step 2: Launch Media 2 app ($m2)'
+        run:
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 1 "$m2" 2'
+
+  # 1.0.41 (LHD): Map 1-Cell + App 1 2-Cell -> after Camera, App 2 takes App 1's place (2-Cell)
+  - id: TC_W_1.0.41
+    arg: W_1.0.41
+    platform: W
+    drive: LHD
+    requires: [ax1, ax2, camera]
+    setup:
+      - 'local a1="${AX1%%/*}" a2="${AX2%%/*}"'
+      - 'w_map_ax1 1'
+      - 'local dp="$MAP_PKG" dc=1 pp="$a1" pc=2 cam="${CAM_DEFAULT%%/*}" ok=1'
+      - 'expect_layout Step0 "$dp" "$dc" "$pp" "$pc"'
+    steps:
+      - action: 'Step 1: Launch Camera'
+        run:
+          - 'launch "$CAM_DEFAULT"'
+          - 'expect_camera_3cell Step1 || ok=0'
+      - action: 'Step 2: Close Camera'
+        run:
+          - 'close_camera'
+        checks:
+          - 'expect_layout Step2 "$dp" "$dc" "$pp" "$pc"'
+      - action: 'Step 3: Launch Camera'
+        run:
+          - 'launch "$CAM_DEFAULT"'
+          - 'expect_camera_3cell Step3 || ok=0'
+      - action: 'Step 4: Launch App 2 (${AX2%%/*})'
+        run:
+          - 'launch "$AX2"'
+          - |-
+              if [ $ok = 1 ]; then expect_layout Step4 "$MAP_PKG" 1 "$a2" 2
+              else record Step4 BLOCKED "bỏ qua kiểm tra vì Camera không lên (Step 1/3)"; fi
+          - 'close_camera'
+
+  # 1.0.42 (LHD): Map 2-Cell + App 1 1-Cell
+  - id: TC_W_1.0.42
+    arg: W_1.0.42
+    platform: W
+    drive: LHD
+    requires: [ax1, ax2, camera]
+    setup:
+      - 'local a1="${AX1%%/*}" a2="${AX2%%/*}"'
+      - 'w_map_ax1 2'
+      - 'local dp="$MAP_PKG" dc=2 pp="$a1" pc=1 cam="${CAM_DEFAULT%%/*}" ok=1'
+      - 'expect_layout Step0 "$dp" "$dc" "$pp" "$pc"'
+    steps:
+      - action: 'Step 1: Launch Camera'
+        run:
+          - 'launch "$CAM_DEFAULT"'
+          - 'expect_camera_3cell Step1 || ok=0'
+      - action: 'Step 2: Close Camera'
+        run:
+          - 'close_camera'
+        checks:
+          - 'expect_layout Step2 "$dp" "$dc" "$pp" "$pc"'
+      - action: 'Step 3: Launch Camera'
+        run:
+          - 'launch "$CAM_DEFAULT"'
+          - 'expect_camera_3cell Step3 || ok=0'
+      - action: 'Step 4: Launch App 2 (${AX2%%/*})'
+        run:
+          - 'launch "$AX2"'
+          - |-
+              if [ $ok = 1 ]; then expect_layout Step4 "$MAP_PKG" 2 "$a2" 1
+              else record Step4 BLOCKED "bỏ qua kiểm tra vì Camera không lên (Step 1/3)"; fi
+          - 'close_camera'
+
+  # 1.0.43 (LHD): App 1 1-Cell on the driver side + Map 2-Cell
+  - id: TC_W_1.0.43
+    arg: W_1.0.43
+    platform: W
+    drive: LHD
+    requires: [ax1, ax2, camera]
+    setup:
+      - 'local a1="${AX1%%/*}" a2="${AX2%%/*}"'
+      - 'launch "$AX1"'
+      - 'swipe3 "$MAP_PKG" $([ "$DRIVE" = LHD ] && echo right || echo left) >/dev/null'
+      - 'local dp="$a1" dc=1 pp="$MAP_PKG" pc=2 cam="${CAM_DEFAULT%%/*}" ok=1'
+      - 'expect_layout Step0 "$dp" "$dc" "$pp" "$pc"'
+    steps:
+      - action: 'Step 1: Launch Camera'
+        run:
+          - 'launch "$CAM_DEFAULT"'
+          - 'expect_camera_3cell Step1 || ok=0'
+      - action: 'Step 2: Close Camera'
+        run:
+          - 'close_camera'
+        checks:
+          - 'expect_layout Step2 "$dp" "$dc" "$pp" "$pc"'
+      - action: 'Step 3: Launch Camera'
+        run:
+          - 'launch "$CAM_DEFAULT"'
+          - 'expect_camera_3cell Step3 || ok=0'
+      - action: 'Step 4: Launch App 2 (${AX2%%/*})'
+        run:
+          - 'launch "$AX2"'
+          - |-
+              if [ $ok = 1 ]; then expect_layout Step4 "$a2" 1 "$MAP_PKG" 2
+              else record Step4 BLOCKED "bỏ qua kiểm tra vì Camera không lên (Step 1/3)"; fi
+          - 'close_camera'
+
+  # ---- App terminate ----
+  # 1.0.44 General: App 1, Map (no reaction), swipe down App 1 -> media, App 1, double tap -> 2-Cell, Map (no reaction), swipe down -> media 2-Cell
+  - id: TC_W_1.0.44
+    arg: W_1.0.44
+    platform: W
+    drive: LHD
+    requires: [ax1]
+    setup:
+      - 'local a1="${AX1%%/*}" m="${APP1%%/*}"'
+    steps:
+      - action: 'Step 0: Vehicle first boots'
+        run:
+          - 'first_boot'
+      - action: 'Step 1: Launch App 1 ($a1)'
+        run:
+          - 'launch "$AX1"'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 2 "$a1" 1'
+      - action: 'Step 2: Launch Map (already shown -> no reaction)'
+        run:
+          - 'launch "$MAP_PKG"'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 2 "$a1" 1'
+      - action: 'Step 3: 3 fingers swipe down on App 1'
+        run:
+          - 'swipe3_down "$a1"'
+        checks:
+          - 'expect_layout Step3 "$MAP_PKG" 2 "$m" 1'
+      - action: 'Step 4: Launch App 1 ($a1)'
+        run:
+          - 'launch "$AX1"'
+        checks:
+          - 'expect_layout Step4 "$MAP_PKG" 2 "$a1" 1'
+      - action: 'Step 5: Double tap 3 fingers on App 1'
+        run:
+          - 'dtap3 "$a1"'
+          - 'sleep 3'
+        checks:
+          - 'expect_layout Step5 "$MAP_PKG" 1 "$a1" 2'
+      - action: 'Step 6: Launch Map (already shown -> no reaction)'
+        run:
+          - 'launch "$MAP_PKG"'
+        checks:
+          - 'expect_layout Step6 "$MAP_PKG" 1 "$a1" 2'
+      - action: 'Step 7: 3 fingers swipe down on App 1'
+        run:
+          - 'swipe3_down "$a1"'
+        checks:
+          - 'expect_layout Step7 "$MAP_PKG" 1 "$m" 2'
+
+  # ---- App terminate: Navi / Media cannot be closed (Toast); other apps close and the previous app comes back ----
+  # 1.0.45: first boot; swipe down Map -> Toast (Navi); swipe down default Media home -> Toast (Media); layout unchanged
+  - id: TC_W_1.0.45
+    arg: W_1.0.45
+    platform: W
+    drive: LHD/RHD
+    requires: []
+    setup:
+      - 'local m="${APP1%%/*}"'
+    steps:
+      - action: 'Step 0: Vehicle first boots'
+        run:
+          - 'first_boot'
+      - action: 'Step 1: 3 fingers swipe down on Map'
+        run:
+          - 'swipe3_down "$MAP_PKG" 0'
+        checks:
+          - 'expect_toast Step1 "" "$TOAST_NAVI_CLOSE"'
+      - run:
+          - 'sleep 4'
+        checks:
+          - 'expect_layout Step1b "$MAP_PKG" 2 "$m" 1'
+      - action: 'Step 2: 3 fingers swipe down on Media'
+        run:
+          - 'swipe3_down "$m" 0'
+        checks:
+          - 'expect_toast Step2 "" "$TOAST_MEDIA_CLOSE"'
+      - run:
+          - 'sleep 4'
+        checks:
+          - 'expect_layout Step2b "$MAP_PKG" 2 "$m" 1'
+
+  # 1.0.46 (LHD) Case 3: Map 2 + last media (Radio) 1. Launch L-only, BT music, Call, Manual; then swipe down Manual, Call, BT music, L-only, Radio
+  - id: TC_W_1.0.46
+    arg: W_1.0.46
+    platform: W
+    drive: LHD
+    requires: [lapp, ax2]
+    setup:
+      - 'local r="${AX2%%/*}" l="${LAPP%%/*}" bt="${BTM%%/*}" cl="${CALL%%/*}" mn="${MAN%%/*}" m="${APP1%%/*}"'
+    steps:
+      - action: 'Step 0: Vehicle first boots, last media = Radio'
+        run:
+          - 'first_boot'
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step0 "$MAP_PKG" 2 "$r" 1'
+      - action: 'Step 1: Launch landscape-only app ($l)'
+        run:
+          - 'launch "$LAPP"'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 1 "$l" 2'
+      - action: 'Step 2: Launch Bluetooth music ($bt)'
+        run:
+          - 'launch "$BTM"'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 2 "$bt" 1'
+      - action: 'Step 3: Launch Call ($cl)'
+        run:
+          - 'launch "$CALL"'
+        checks:
+          - 'expect_layout Step3 "$MAP_PKG" 2 "$cl" 1'
+      - action: 'Step 4: Launch Manual ($mn)'
+        run:
+          - 'launch "$MAN"'
+        checks:
+          - 'expect_layout Step4 "$MAP_PKG" 1 "$mn" 2'
+      - action: 'Step 5: 3 fingers swipe down Manual'
+        run:
+          - 'swipe3_down "$mn"'
+        checks:
+          - 'expect_layout Step5 "$MAP_PKG" 2 "$cl" 1'
+      - action: 'Step 6: 3 fingers swipe down Call'
+        run:
+          - 'swipe3_down "$cl"'
+        checks:
+          - 'expect_layout Step6 "$MAP_PKG" 2 "$bt" 1'
+      - action: 'Step 7: 3 fingers swipe down Bluetooth music'
+        run:
+          - 'swipe3_down "$bt"'
+        checks:
+          - 'expect_layout Step7 "$MAP_PKG" 1 "$l" 2'
+      - action: 'Step 8: 3 fingers swipe down landscape-only'
+        run:
+          - 'swipe3_down "$l"'
+        checks:
+          - 'expect_layout Step8 "$MAP_PKG" 2 "$r" 1'
+      - action: 'Step 9: 3 fingers swipe down Radio'
+        run:
+          - 'swipe3_down "$r"'
+        checks:
+          - 'expect_layout Step9 "$MAP_PKG" 2 "$m" 1'
+
+  # 1.0.47 (LHD) Case 4: Map 2 + last media (Radio) 1. Launch Vehicle Setting, Call, Gleo; swipe down Gleo, Call, Vehicle Setting, Radio
+  - id: TC_W_1.0.47
+    arg: W_1.0.47
+    platform: W
+    drive: LHD
+    requires: [lapp, ax2]
+    setup:
+      - 'local r="${AX2%%/*}" l="${LAPP%%/*}" cl="${CALL%%/*}" g="${GLEO%%/*}" m="${APP1%%/*}"'
+    steps:
+      - action: 'Step 0: Vehicle first boots, last media = Radio'
+        run:
+          - 'first_boot'
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step0 "$MAP_PKG" 2 "$r" 1'
+      - action: 'Step 1: Launch Vehicle Setting ($l)'
+        run:
+          - 'launch "$LAPP"'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 1 "$l" 2'
+      - action: 'Step 2: Launch Call ($cl)'
+        run:
+          - 'launch "$CALL"'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 2 "$cl" 1'
+      - action: 'Step 3: Launch Gleo ($g)'
+        run:
+          - 'launch "$GLEO"'
+        checks:
+          - 'expect_layout Step3 "$MAP_PKG" 2 "$g" 1'
+      - action: 'Step 4: 3 fingers swipe down Gleo'
+        run:
+          - 'swipe3_down "$g"'
+        checks:
+          - 'expect_layout Step4 "$MAP_PKG" 2 "$cl" 1'
+      - action: 'Step 5: 3 fingers swipe down Call'
+        run:
+          - 'swipe3_down "$cl"'
+        checks:
+          - 'expect_layout Step5 "$MAP_PKG" 1 "$l" 2'
+      - action: 'Step 6: 3 fingers swipe down Vehicle Setting'
+        run:
+          - 'swipe3_down "$l"'
+        checks:
+          - 'expect_layout Step6 "$MAP_PKG" 2 "$r" 1'
+      - action: 'Step 7: 3 fingers swipe down Radio'
+        run:
+          - 'swipe3_down "$r"'
+        checks:
+          - 'expect_layout Step7 "$MAP_PKG" 2 "$m" 1'
+
+  # 1.0.48 (LHD) Navi container case 2: Media, Media 2 (replaces it), then swipe Window bar toward Map -> Map 1 + Media 2 2-Cell
+  - id: TC_W_1.0.48
+    arg: W_1.0.48
+    platform: W
+    drive: LHD
+    requires: [ax2]
+    setup:
+      - 'local m="${APP1%%/*}" m2="${AX2%%/*}"'
+    steps:
+      - action: 'Step 0: Vehicle first boots'
+        run:
+          - 'first_boot'
+      - action: 'Step 1: Launch Media ($m)'
+        run:
+          - 'launch "$APP1"'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 2 "$m" 1'
+      - action: 'Step 2: Launch Media 2 ($m2)'
+        run:
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 2 "$m2" 1'
+      - action: 'Step 3: Touch the Window Bar and swipe left'
+        run:
+          - 'swipe_window_bar toward_map "$m2"'
+        checks:
+          - 'expect_layout Step3 "$MAP_PKG" 1 "$m2" 2'
+
+  # 1.0.1 / 1.0.7: first boot -> Map landscape (2-Cell), no Window bar
+  - id: TC_SL_1.0.1
+    arg: SL_1.0.1
+    platform: SL
+    drive: LHD/RHD
+    requires: []
+    steps:
+      - action: 'Step 1: Vehicle first boots'
+        run:
+          - 'first_boot'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 2'
+          - 'expect_wbar Step1 none'
+
+  # 1.0.2: App 1 opens landscape (2-Cell); Window bar at the driver-side edge
+  - id: TC_SL_1.0.2
+    arg: SL_1.0.2
+    platform: SL
+    drive: LHD/RHD
+    requires: []
+    steps:
+      - action: 'Step 1: Vehicle first boots'
+        run:
+          - 'first_boot'
+      - action: 'Step 2: Open App 1 ($(sl_a1))'
+        run:
+          - 'launch "$APP1"'
+        checks:
+          - 'expect_layout Step2 "$(sl_a1)" 2'
+          - 'expect_wbar Step2 edge "$(drv_side)"'
+
+  # 1.0.3 / 1.0.8: App 1 then pull the Window bar inward -> Map 1 + App 1 1 (portrait), Window bar in the middle
+  - id: TC_SL_1.0.3
+    arg: SL_1.0.3
+    platform: SL
+    drive: LHD/RHD
+    requires: []
+    steps:
+      - action: 'Step 1: Vehicle boots'
+        run:
+          - 'first_boot'
+      - action: 'Step 2: Open App 1'
+        run:
+          - 'launch "$APP1"'
+        checks:
+          - 'expect_layout Step2 "$(sl_a1)" 2'
+      - action: 'Step 3: Touch on Window bar then swipe $(oth_side)'
+        run:
+          - 'pull_edge_bar "$(sl_a1)"'
+        checks:
+          - 'expect_layout Step3 "$MAP_PKG" 1 "$(sl_a1)" 1'
+          - 'expect_wbar Step3 middle'
+
+  # 1.0.4 (LHD) / 1.0.5 (RHD) / 1.0.9 (LHD) / 1.0.10 (RHD): App 1, pull inward (1:1), swipe back -> App 1 2-Cell, Map hidden
+  - id: TC_SL_1.0.4
+    arg: SL_1.0.4
+    platform: SL
+    drive: LHD
+    requires: []
+    setup:
+      - 'local a="$(sl_a1)"'
+    steps:
+      - action: 'Step 1: Open App 1'
+        run:
+          - 'launch "$APP1"'
+        checks:
+          - 'expect_layout Step1 "$a" 2'
+          - 'expect_wbar Step1 edge "$(drv_side)"'
+      - action: 'Step 2: Touch on Window bar then swipe $(oth_side)'
+        run:
+          - 'pull_edge_bar "$a"'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 1 "$a" 1'
+          - 'expect_wbar Step2 middle'
+      - action: 'Step 3: Touch on Window bar then swipe $(drv_side)'
+        run:
+          - 'swipe_window_bar toward_map "$a"'
+        checks:
+          - 'expect_layout Step3 "$a" 2'
+          - 'expect_wbar Step3 edge "$(drv_side)"'
+
+  # 1.0.4 (LHD) / 1.0.5 (RHD) / 1.0.9 (LHD) / 1.0.10 (RHD): App 1, pull inward (1:1), swipe back -> App 1 2-Cell, Map hidden
+  - id: TC_SL_1.0.5
+    arg: SL_1.0.5
+    platform: SL
+    drive: RHD
+    requires: []
+    setup:
+      - 'local a="$(sl_a1)"'
+    steps:
+      - action: 'Step 1: Open App 1'
+        run:
+          - 'launch "$APP1"'
+        checks:
+          - 'expect_layout Step1 "$a" 2'
+          - 'expect_wbar Step1 edge "$(drv_side)"'
+      - action: 'Step 2: Touch on Window bar then swipe $(oth_side)'
+        run:
+          - 'pull_edge_bar "$a"'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 1 "$a" 1'
+          - 'expect_wbar Step2 middle'
+      - action: 'Step 3: Touch on Window bar then swipe $(drv_side)'
+        run:
+          - 'swipe_window_bar toward_map "$a"'
+        checks:
+          - 'expect_layout Step3 "$a" 2'
+          - 'expect_wbar Step3 edge "$(drv_side)"'
+
+  # 1.0.6: App 1, pull inward, tap on the Window bar -> Map and App 1 swap position
+  - id: TC_SL_1.0.6
+    arg: SL_1.0.6
+    platform: SL
+    drive: LHD/RHD
+    requires: []
+    setup:
+      - 'local a="$(sl_a1)"'
+    steps:
+      - action: 'Step 1: Open App 1'
+        run:
+          - 'launch "$APP1"'
+        checks:
+          - 'expect_layout Step1 "$a" 2'
+      - action: 'Step 2: Touch on Window bar then swipe $(oth_side)'
+        run:
+          - 'pull_edge_bar "$a"'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 1 "$a" 1'
+      - action: 'Step 3: Touch on Window bar'
+        run:
+          - 'tap_window_bar "$a"'
+        checks:
+          - 'expect_layout Step3 "$a" 1 "$MAP_PKG" 1'
+
+  # 1.0.1 / 1.0.7: first boot -> Map landscape (2-Cell), no Window bar
+  - id: TC_SL_1.0.7
+    arg: SL_1.0.7
+    platform: SL
+    drive: LHD/RHD
+    requires: []
+    steps:
+      - action: 'Step 1: Vehicle first boots'
+        run:
+          - 'first_boot'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 2'
+          - 'expect_wbar Step1 none'
+
+  # 1.0.3 / 1.0.8: App 1 then pull the Window bar inward -> Map 1 + App 1 1 (portrait), Window bar in the middle
+  - id: TC_SL_1.0.8
+    arg: SL_1.0.8
+    platform: SL
+    drive: LHD/RHD
+    requires: []
+    steps:
+      - action: 'Step 1: Vehicle boots'
+        run:
+          - 'first_boot'
+      - action: 'Step 2: Open App 1'
+        run:
+          - 'launch "$APP1"'
+        checks:
+          - 'expect_layout Step2 "$(sl_a1)" 2'
+      - action: 'Step 3: Touch on Window bar then swipe $(oth_side)'
+        run:
+          - 'pull_edge_bar "$(sl_a1)"'
+        checks:
+          - 'expect_layout Step3 "$MAP_PKG" 1 "$(sl_a1)" 1'
+          - 'expect_wbar Step3 middle'
+
+  # 1.0.4 (LHD) / 1.0.5 (RHD) / 1.0.9 (LHD) / 1.0.10 (RHD): App 1, pull inward (1:1), swipe back -> App 1 2-Cell, Map hidden
+  - id: TC_SL_1.0.9
+    arg: SL_1.0.9
+    platform: SL
+    drive: LHD
+    requires: []
+    setup:
+      - 'local a="$(sl_a1)"'
+    steps:
+      - action: 'Step 1: Open App 1'
+        run:
+          - 'launch "$APP1"'
+        checks:
+          - 'expect_layout Step1 "$a" 2'
+          - 'expect_wbar Step1 edge "$(drv_side)"'
+      - action: 'Step 2: Touch on Window bar then swipe $(oth_side)'
+        run:
+          - 'pull_edge_bar "$a"'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 1 "$a" 1'
+          - 'expect_wbar Step2 middle'
+      - action: 'Step 3: Touch on Window bar then swipe $(drv_side)'
+        run:
+          - 'swipe_window_bar toward_map "$a"'
+        checks:
+          - 'expect_layout Step3 "$a" 2'
+          - 'expect_wbar Step3 edge "$(drv_side)"'
+
+  # 1.0.4 (LHD) / 1.0.5 (RHD) / 1.0.9 (LHD) / 1.0.10 (RHD): App 1, pull inward (1:1), swipe back -> App 1 2-Cell, Map hidden
+  - id: TC_SL_1.0.10
+    arg: SL_1.0.10
+    platform: SL
+    drive: RHD
+    requires: []
+    setup:
+      - 'local a="$(sl_a1)"'
+    steps:
+      - action: 'Step 1: Open App 1'
+        run:
+          - 'launch "$APP1"'
+        checks:
+          - 'expect_layout Step1 "$a" 2'
+          - 'expect_wbar Step1 edge "$(drv_side)"'
+      - action: 'Step 2: Touch on Window bar then swipe $(oth_side)'
+        run:
+          - 'pull_edge_bar "$a"'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 1 "$a" 1'
+          - 'expect_wbar Step2 middle'
+      - action: 'Step 3: Touch on Window bar then swipe $(drv_side)'
+        run:
+          - 'swipe_window_bar toward_map "$a"'
+        checks:
+          - 'expect_layout Step3 "$a" 2'
+          - 'expect_wbar Step3 edge "$(drv_side)"'
+
+  # 1.0.11: App, pull inward, swipe toward the other app -> Map 2-Cell, App hidden, Window bar at the driver-side edge
+  - id: TC_SL_1.0.11
+    arg: SL_1.0.11
+    platform: SL
+    drive: LHD/RHD
+    requires: []
+    setup:
+      - 'local a="$(sl_a1)"'
+    steps:
+      - action: 'Step 1: Open an app'
+        run:
+          - 'launch "$APP1"'
+        checks:
+          - 'expect_layout Step1 "$a" 2'
+      - action: 'Step 2: Touch on Window bar then swipe $(oth_side)'
+        run:
+          - 'pull_edge_bar "$a"'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 1 "$a" 1'
+      - action: 'Step 3: Touch on Window bar then swipe $(oth_side) again'
+        run:
+          - 'swipe_window_bar toward_other "$a"'
+        checks:
+          - 'expect_layout Step3 "$MAP_PKG" 2'
+          - 'expect_wbar Step3 edge "$(drv_side)"'
+
+  # 1.0.12: swipe inside the app (not on the Window bar) -> nothing changes
+  - id: TC_SL_1.0.12
+    arg: SL_1.0.12
+    platform: SL
+    drive: LHD/RHD
+    requires: []
+    setup:
+      - 'local a="$(sl_a1)" f l r x y dx'
+    steps:
+      - action: 'Step 1: Open an app'
+        run:
+          - 'launch "$APP1"'
+        checks:
+          - 'expect_layout Step1 "$a" 2'
+      - run:
+          - 'f=$(frame "$a")'
+          - 'read -r l _ r _ <<<"$f"'
+          - 'x=$(((l+r)/2))'
+          - 'y=$(((S2_T+S2_B)/2))'
+          - 'dx=$(( $(SWIPE_DIST) ))'
+          - '[ "$(oth_side)" = left ] && dx=$((-dx))'
+      - action: 'Step 2: Swipe $(oth_side) without touching the Window bar'
+        run:
+          - 'sh_ input swipe "$x" "$y" $((x+dx)) "$y" 500'
+          - 'sleep 3'
+        checks:
+          - 'expect_layout Step2 "$a" 2'
+
+  # 1.0.21 / 1.0.22: Map 1 slot + App 1 1 slot; 3 fingers on Map (21) / on App 1 (22) then swipe -> they swap position
+  - id: TC_SL_1.0.21
+    arg: SL_1.0.21
+    platform: SL
+    drive: LHD/RHD
+    requires: []
+    setup:
+      - 'local a="$(sl_a1)"'
+    steps:
+      - action: 'Step 1: Map 1 slot + App 1 1 slot'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 1 "$a" 1'
+      - action: 'Step 2: Touch 3 fingers on Map window then swipe'
+        run:
+          - 'sl_swap3 "$MAP_PKG"'
+        checks:
+          - 'expect_layout Step2 "$a" 1 "$MAP_PKG" 1'
+
+  - id: TC_SL_1.0.22
+    arg: SL_1.0.22
+    platform: SL
+    drive: LHD/RHD
+    requires: []
+    setup:
+      - 'local a="$(sl_a1)"'
+    steps:
+      - action: 'Step 1: Map 1 slot + App 1 1 slot'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 1 "$a" 1'
+      - action: 'Step 2: Touch 3 fingers on App 1 window then swipe'
+        run:
+          - 'sl_swap3 "$a"'
+        checks:
+          - 'expect_layout Step2 "$a" 1 "$MAP_PKG" 1'
+
+  # 1.0.23: reboot, open Map only, double tap Map -> Map stays 2 slots
+  - id: TC_SL_1.0.23
+    arg: SL_1.0.23
+    platform: SL
+    drive: LHD/RHD
+    requires: []
+    steps:
+      - action: 'Step 1: Reboot > Open Map only'
+        run:
+          - 'first_boot'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 2'
+      - action: 'Step 2: Double tap Map window'
+        run:
+          - 'dtap3 "$MAP_PKG"'
+          - 'sleep 3'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 2'
+
+  # 1.0.24 (LHD) / 1.0.25 (RHD): Map + App 1 (1 cell each); double tap App 1 -> App 1 2 cells
+  - id: TC_SL_1.0.24
+    arg: SL_1.0.24
+    platform: SL
+    drive: LHD
+    requires: []
+    setup:
+      - 'local a="$(sl_a1)"'
+    steps:
+      - action: 'Step 1: Map 1 cell + App 1 1 cell'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 1 "$a" 1'
+      - action: 'Step 2: Double tap App window'
+        run:
+          - 'dtap3 "$a"'
+          - 'sleep 3'
+        checks:
+          - 'expect_layout Step2 "$a" 2'
+
+  # 1.0.24 (LHD) / 1.0.25 (RHD): Map + App 1 (1 cell each); double tap App 1 -> App 1 2 cells
+  - id: TC_SL_1.0.25
+    arg: SL_1.0.25
+    platform: SL
+    drive: RHD
+    requires: []
+    setup:
+      - 'local a="$(sl_a1)"'
+    steps:
+      - action: 'Step 1: Map 1 cell + App 1 1 cell'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 1 "$a" 1'
+      - action: 'Step 2: Double tap App window'
+        run:
+          - 'dtap3 "$a"'
+          - 'sleep 3'
+        checks:
+          - 'expect_layout Step2 "$a" 2'
+
+  # 1.0.26: double tap Map (1 cell each) -> Map 2 cells
+  - id: TC_SL_1.0.26
+    arg: SL_1.0.26
+    platform: SL
+    drive: LHD/RHD
+    requires: []
+    setup:
+      - 'local a="$(sl_a1)"'
+    steps:
+      - action: 'Step 1: Map 1 cell + App 1 1 cell'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 1 "$a" 1'
+      - action: 'Step 2: Double tap Map'
+        run:
+          - 'dtap3 "$MAP_PKG"'
+          - 'sleep 3'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 2'
+
+  # 1.0.27: landscape-only app, double tap -> Toast
+  - id: TC_SL_1.0.27
+    arg: SL_1.0.27
+    platform: SL
+    drive: LHD/RHD
+    requires: [lapp]
+    setup:
+      - 'local l="${LAPP%%/*}"'
+    steps:
+      - action: 'Step 1: Launch landscape-only app ($l)'
+        run:
+          - 'launch "$LAPP"'
+        checks:
+          - 'expect_layout Step1 "$l" 2'
+      - action: 'Step 2: Double tap landscape app'
+        run:
+          - 'dtap3 "$l"'
+        checks:
+          - 'expect_toast Step2 RESIZE_NOT_SUPPORTED "$TOAST_RESIZE_SL"'
+
+  # 1.0.1 / 1.0.7: first boot -> Map landscape (2-Cell), no Window bar
+  - id: TC_SL_1.0.28
+    arg: SL_1.0.28
+    platform: SL
+    drive: LHD/RHD
+    requires: []
+    steps:
+      - action: 'Step 1: Vehicle first boots'
+        run:
+          - 'first_boot'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 2'
+          - 'expect_wbar Step1 none'
+
+  # 1.0.29: first boot, open App 1 (2 cells), open App 2 -> App 2 takes App 1's place with the same size
+  - id: TC_SL_1.0.29
+    arg: SL_1.0.29
+    platform: SL
+    drive: LHD/RHD
+    requires: [ax2]
+    setup:
+      - 'local a1="$(sl_a1)" a2="${AX2%%/*}"'
+    steps:
+      - action: 'Step 1: Open App 1'
+        run:
+          - 'first_boot'
+          - 'launch "$APP1"'
+        checks:
+          - 'expect_layout Step1 "$a1" 2'
+      - action: 'Step 2: Open App 2'
+        run:
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step2 "$a2" 2'
+
+  - id: TC_SL_1.0.30
+    arg: SL_1.0.30
+    platform: SL
+    drive: LHD/RHD
+    requires: [ax2]
+    setup:
+      - 'local a1="$(sl_a1)" a2="${AX2%%/*}"'
+    steps:
+      - action: 'Step 1: Map 1 slot + App 1 1 slot'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 1 "$a1" 1'
+      - action: 'Step 2: Open App 2'
+        run:
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 1 "$a2" 1'
+
+  - id: TC_SL_1.0.31
+    arg: SL_1.0.31
+    platform: SL
+    drive: LHD/RHD
+    requires: []
+    setup:
+      - 'local a1="$(sl_a1)"'
+    steps:
+      - action: 'Step 1: Map 1 slot + App 1 1 slot'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 1 "$a1" 1'
+      - action: 'Step 2: Open App 1 again (no action)'
+        run:
+          - 'launch "$APP1"'
+          - 'sleep 1'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 1 "$a1" 1'
+
+  - id: TC_SL_1.0.32
+    arg: SL_1.0.32
+    platform: SL
+    drive: LHD/RHD
+    requires: []
+    setup:
+      - 'local a1="$(sl_a1)"'
+    steps:
+      - action: 'Step 1: App 1 2 slots'
+        run:
+          - 'first_boot'
+          - 'launch "$APP1"'
+        checks:
+          - 'expect_layout Step1 "$a1" 2'
+      - action: 'Step 2: Open App 1 again (no action)'
+        run:
+          - 'launch "$APP1"'
+          - 'sleep 1'
+        checks:
+          - 'expect_layout Step2 "$a1" 2'
+
+  - id: TC_SL_1.0.33
+    arg: SL_1.0.33
+    platform: SL
+    drive: LHD/RHD
+    requires: [lapp]
+    setup:
+      - 'local a1="$(sl_a1)" l="${LAPP%%/*}"'
+    steps:
+      - action: 'Step 1: App 1 2 slots'
+        run:
+          - 'first_boot'
+          - 'launch "$APP1"'
+        checks:
+          - 'expect_layout Step1 "$a1" 2'
+      - action: 'Step 2: Open landscape-only app'
+        run:
+          - 'launch "$LAPP"'
+        checks:
+          - 'expect_layout Step2 "$l" 2'
+          - 'expect_wbar Step2 none'
+
+  - id: TC_SL_1.0.34
+    arg: SL_1.0.34
+    platform: SL
+    drive: LHD/RHD
+    requires: [lapp]
+    setup:
+      - 'local a1="$(sl_a1)" l="${LAPP%%/*}"'
+    steps:
+      - action: 'Step 1: Map 1 slot + App 1 1 slot'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 1 "$a1" 1'
+      - action: 'Step 2: Open landscape-only app'
+        run:
+          - 'launch "$LAPP"'
+        checks:
+          - 'expect_layout Step2 "$l" 2'
+          - 'expect_wbar Step2 none'
+
+  # 1.0.35: landscape-only app, then App 2 -> App 2 in App 1's previous ratio (1:1 with Map)
+  - id: TC_SL_1.0.35
+    arg: SL_1.0.35
+    platform: SL
+    drive: LHD/RHD
+    requires: [lapp, ax2]
+    setup:
+      - 'local a1="$(sl_a1)" a2="${AX2%%/*}" l="${LAPP%%/*}"'
+    steps:
+      - action: 'Step 1: Map 1 slot + App 1 1 slot'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 1 "$a1" 1'
+      - action: 'Step 2: Open landscape-only app'
+        run:
+          - 'launch "$LAPP"'
+        checks:
+          - 'expect_layout Step2 "$l" 2'
+      - action: 'Step 3: Open App 2'
+        run:
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step3 "$MAP_PKG" 1 "$a2" 1'
+
+  - id: TC_SL_1.0.36
+    arg: SL_1.0.36
+    platform: SL
+    drive: LHD/RHD
+    requires: [lapp]
+    setup:
+      - 'local a1="$(sl_a1)" l="${LAPP%%/*}"'
+    steps:
+      - action: 'Step 1: Map 1 slot + App 1 1 slot'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 1 "$a1" 1'
+      - action: 'Step 2: Open landscape-only app'
+        run:
+          - 'launch "$LAPP"'
+        checks:
+          - 'expect_layout Step2 "$l" 2'
+      - action: 'Step 3: Open App 1'
+        run:
+          - 'launch "$APP1"'
+        checks:
+          - 'expect_layout Step3 "$MAP_PKG" 1 "$a1" 1'
+
+  - id: TC_SL_1.0.37
+    arg: SL_1.0.37
+    platform: SL
+    drive: LHD/RHD
+    requires: [lapp]
+    setup:
+      - 'local a1="$(sl_a1)" l="${LAPP%%/*}"'
+    steps:
+      - action: 'Step 1: Map 1 slot + App 1 1 slot'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 1 "$a1" 1'
+      - action: 'Step 2: Open landscape-only app'
+        run:
+          - 'launch "$LAPP"'
+        checks:
+          - 'expect_layout Step2 "$l" 2'
+      - action: 'Step 3: Launch Navi'
+        run:
+          - 'launch "$MAP_PKG"'
+        checks:
+          - 'expect_layout Step3 "$MAP_PKG" 1 "$a1" 1'
+
+  # Camera cases (BLOCKED when the camera cannot be turned on, like on the W test device)
+  - id: TC_SL_1.0.38
+    arg: SL_1.0.38
+    platform: SL
+    drive: LHD/RHD
+    requires: [ax2, camera]
+    setup:
+      - 'local a1="$(sl_a1)" a2="${AX2%%/*}" cells=1 mode=none ok=1'
+      - 'if [ "$cells" = 1 ]; then expect_layout Step0 "$MAP_PKG" 1 "$a1" 1; else first_boot; launch "$APP1"; expect_layout Step0 "$a1" 2; fi'
+    steps:
+      - action: 'Step 1: Open Camera (gear not P)'
+        run:
+          - 'vhal $P_GEAR 0 1'
+          - 'sleep 1'
+          - 'launch "$CAM"'
+          - 'expect_camera_3cell Step1 2 || ok=0'
+      - run:
+          - |-
+              case "$mode" in
+                app2)  log "Step 2: Open App 2"; launch "$AX2"
+                       if [ $ok = 1 ]; then if [ "$cells" = 1 ]; then expect_layout Step2 "$MAP_PKG" 1 "$a2" 1; else expect_layout Step2 "$a2" 2; fi
+                       else record Step2 BLOCKED "bỏ qua kiểm tra vì Camera không lên (Step 1)"; fi ;;
+                close) log "Step 2: Camera closes"; close_camera
+                       if [ "$cells" = 1 ]; then expect_layout Step2 "$MAP_PKG" 1 "$a1" 1; else expect_layout Step2 "$a1" 2; fi ;;
+              esac
+      - run:
+          - 'close_camera'
+
+  # Camera cases (BLOCKED when the camera cannot be turned on, like on the W test device)
+  - id: TC_SL_1.0.39
+    arg: SL_1.0.39
+    platform: SL
+    drive: LHD/RHD
+    requires: [ax2, camera]
+    setup:
+      - 'local a1="$(sl_a1)" a2="${AX2%%/*}" cells=1 mode=app2 ok=1'
+      - 'if [ "$cells" = 1 ]; then expect_layout Step0 "$MAP_PKG" 1 "$a1" 1; else first_boot; launch "$APP1"; expect_layout Step0 "$a1" 2; fi'
+    steps:
+      - action: 'Step 1: Open Camera (gear not P)'
+        run:
+          - 'vhal $P_GEAR 0 1'
+          - 'sleep 1'
+          - 'launch "$CAM"'
+          - 'expect_camera_3cell Step1 2 || ok=0'
+      - run:
+          - |-
+              case "$mode" in
+                app2)  log "Step 2: Open App 2"; launch "$AX2"
+                       if [ $ok = 1 ]; then if [ "$cells" = 1 ]; then expect_layout Step2 "$MAP_PKG" 1 "$a2" 1; else expect_layout Step2 "$a2" 2; fi
+                       else record Step2 BLOCKED "bỏ qua kiểm tra vì Camera không lên (Step 1)"; fi ;;
+                close) log "Step 2: Camera closes"; close_camera
+                       if [ "$cells" = 1 ]; then expect_layout Step2 "$MAP_PKG" 1 "$a1" 1; else expect_layout Step2 "$a1" 2; fi ;;
+              esac
+      - run:
+          - 'close_camera'
+
+  # Camera cases (BLOCKED when the camera cannot be turned on, like on the W test device)
+  - id: TC_SL_1.0.40
+    arg: SL_1.0.40
+    platform: SL
+    drive: LHD/RHD
+    requires: [ax2, camera]
+    setup:
+      - 'local a1="$(sl_a1)" a2="${AX2%%/*}" cells=2 mode=none ok=1'
+      - 'if [ "$cells" = 1 ]; then expect_layout Step0 "$MAP_PKG" 1 "$a1" 1; else first_boot; launch "$APP1"; expect_layout Step0 "$a1" 2; fi'
+    steps:
+      - action: 'Step 1: Open Camera (gear not P)'
+        run:
+          - 'vhal $P_GEAR 0 1'
+          - 'sleep 1'
+          - 'launch "$CAM"'
+          - 'expect_camera_3cell Step1 2 || ok=0'
+      - run:
+          - |-
+              case "$mode" in
+                app2)  log "Step 2: Open App 2"; launch "$AX2"
+                       if [ $ok = 1 ]; then if [ "$cells" = 1 ]; then expect_layout Step2 "$MAP_PKG" 1 "$a2" 1; else expect_layout Step2 "$a2" 2; fi
+                       else record Step2 BLOCKED "bỏ qua kiểm tra vì Camera không lên (Step 1)"; fi ;;
+                close) log "Step 2: Camera closes"; close_camera
+                       if [ "$cells" = 1 ]; then expect_layout Step2 "$MAP_PKG" 1 "$a1" 1; else expect_layout Step2 "$a1" 2; fi ;;
+              esac
+      - run:
+          - 'close_camera'
+
+  # Camera cases (BLOCKED when the camera cannot be turned on, like on the W test device)
+  - id: TC_SL_1.0.41
+    arg: SL_1.0.41
+    platform: SL
+    drive: LHD/RHD
+    requires: [ax2, camera]
+    setup:
+      - 'local a1="$(sl_a1)" a2="${AX2%%/*}" cells=2 mode=app2 ok=1'
+      - 'if [ "$cells" = 1 ]; then expect_layout Step0 "$MAP_PKG" 1 "$a1" 1; else first_boot; launch "$APP1"; expect_layout Step0 "$a1" 2; fi'
+    steps:
+      - action: 'Step 1: Open Camera (gear not P)'
+        run:
+          - 'vhal $P_GEAR 0 1'
+          - 'sleep 1'
+          - 'launch "$CAM"'
+          - 'expect_camera_3cell Step1 2 || ok=0'
+      - run:
+          - |-
+              case "$mode" in
+                app2)  log "Step 2: Open App 2"; launch "$AX2"
+                       if [ $ok = 1 ]; then if [ "$cells" = 1 ]; then expect_layout Step2 "$MAP_PKG" 1 "$a2" 1; else expect_layout Step2 "$a2" 2; fi
+                       else record Step2 BLOCKED "bỏ qua kiểm tra vì Camera không lên (Step 1)"; fi ;;
+                close) log "Step 2: Camera closes"; close_camera
+                       if [ "$cells" = 1 ]; then expect_layout Step2 "$MAP_PKG" 1 "$a1" 1; else expect_layout Step2 "$a1" 2; fi ;;
+              esac
+      - run:
+          - 'close_camera'
+
+  # Camera cases (BLOCKED when the camera cannot be turned on, like on the W test device)
+  - id: TC_SL_1.0.42
+    arg: SL_1.0.42
+    platform: SL
+    drive: LHD/RHD
+    requires: [ax2, camera]
+    setup:
+      - 'local a1="$(sl_a1)" a2="${AX2%%/*}" cells=1 mode=close ok=1'
+      - 'if [ "$cells" = 1 ]; then expect_layout Step0 "$MAP_PKG" 1 "$a1" 1; else first_boot; launch "$APP1"; expect_layout Step0 "$a1" 2; fi'
+    steps:
+      - action: 'Step 1: Open Camera (gear not P)'
+        run:
+          - 'vhal $P_GEAR 0 1'
+          - 'sleep 1'
+          - 'launch "$CAM"'
+          - 'expect_camera_3cell Step1 2 || ok=0'
+      - run:
+          - |-
+              case "$mode" in
+                app2)  log "Step 2: Open App 2"; launch "$AX2"
+                       if [ $ok = 1 ]; then if [ "$cells" = 1 ]; then expect_layout Step2 "$MAP_PKG" 1 "$a2" 1; else expect_layout Step2 "$a2" 2; fi
+                       else record Step2 BLOCKED "bỏ qua kiểm tra vì Camera không lên (Step 1)"; fi ;;
+                close) log "Step 2: Camera closes"; close_camera
+                       if [ "$cells" = 1 ]; then expect_layout Step2 "$MAP_PKG" 1 "$a1" 1; else expect_layout Step2 "$a1" 2; fi ;;
+              esac
+      - run:
+          - 'close_camera'
+
+  # Camera cases (BLOCKED when the camera cannot be turned on, like on the W test device)
+  - id: TC_SL_1.0.43
+    arg: SL_1.0.43
+    platform: SL
+    drive: LHD/RHD
+    requires: [ax2, camera]
+    setup:
+      - 'local a1="$(sl_a1)" a2="${AX2%%/*}" cells=2 mode=close ok=1'
+      - 'if [ "$cells" = 1 ]; then expect_layout Step0 "$MAP_PKG" 1 "$a1" 1; else first_boot; launch "$APP1"; expect_layout Step0 "$a1" 2; fi'
+    steps:
+      - action: 'Step 1: Open Camera (gear not P)'
+        run:
+          - 'vhal $P_GEAR 0 1'
+          - 'sleep 1'
+          - 'launch "$CAM"'
+          - 'expect_camera_3cell Step1 2 || ok=0'
+      - run:
+          - |-
+              case "$mode" in
+                app2)  log "Step 2: Open App 2"; launch "$AX2"
+                       if [ $ok = 1 ]; then if [ "$cells" = 1 ]; then expect_layout Step2 "$MAP_PKG" 1 "$a2" 1; else expect_layout Step2 "$a2" 2; fi
+                       else record Step2 BLOCKED "bỏ qua kiểm tra vì Camera không lên (Step 1)"; fi ;;
+                close) log "Step 2: Camera closes"; close_camera
+                       if [ "$cells" = 1 ]; then expect_layout Step2 "$MAP_PKG" 1 "$a1" 1; else expect_layout Step2 "$a1" 2; fi ;;
+              esac
+      - run:
+          - 'close_camera'
+
+  # 1.0.44: 3 fingers swipe down App 1 -> Map 2 cells, Window bar hidden, App 1 closed
+  - id: TC_SL_1.0.44
+    arg: SL_1.0.44
+    platform: SL
+    drive: LHD/RHD
+    requires: []
+    setup:
+      - 'local a1="$(sl_a1)"'
+    steps:
+      - action: 'Step 1: Map 1 slot + App 1 1 slot'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 1 "$a1" 1'
+      - action: 'Step 2: Touch 3 fingers then swipe down App 1'
+        run:
+          - 'swipe3_down "$a1"'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 2'
+          - 'expect_wbar Step2 none'
+
+  - id: TC_SL_1.0.45
+    arg: SL_1.0.45
+    platform: SL
+    drive: LHD/RHD
+    requires: [ax2]
+    setup:
+      - 'local a1="$(sl_a1)" a2="${AX2%%/*}"'
+    steps:
+      - action: 'Step 1: Map 1 slot + App 1 1 slot'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 1 "$a1" 1'
+      - action: 'Step 2: Open App 2'
+        run:
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 1 "$a2" 1'
+      - action: 'Step 3: Touch 3 fingers on App 2 then swipe down'
+        run:
+          - 'swipe3_down "$a2"'
+        checks:
+          - 'expect_layout Step3 "$MAP_PKG" 1 "$a1" 1'
+
+  - id: TC_SL_1.0.46
+    arg: SL_1.0.46
+    platform: SL
+    drive: LHD/RHD
+    requires: [lapp]
+    setup:
+      - 'local l="${LAPP%%/*}"'
+    steps:
+      - action: 'Step 1: Landscape only app displayed'
+        run:
+          - 'first_boot'
+          - 'launch "$LAPP"'
+        checks:
+          - 'expect_layout Step1 "$l" 2'
+      - action: 'Step 2: Touch 3 fingers then swipe down'
+        run:
+          - 'swipe3_down "$l"'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 2'
+          - 'expect_wbar Step2 none'
+
+  # 1.0.47: Map 1 + media 1, open 3rd party map -> replaces Map
+  - id: TC_SL_1.0.47
+    arg: SL_1.0.47
+    platform: SL
+    drive: LHD/RHD
+    requires: [map3p]
+    setup:
+      - 'local a1="$(sl_a1)" m="${M3P%%/*}"'
+    steps:
+      - action: 'Step 1: Map 1 slot + App 1 1 slot'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 1 "$a1" 1'
+      - action: 'Step 2: Open 3rd party map ($m)'
+        run:
+          - 'launch "$M3P"'
+        checks:
+          - 'expect_layout Step2 "$m" 1 "$a1" 1'
+
+  # 1.0.48 (LHD) / 1.0.49 (RHD) Case 1
+  - id: TC_SL_1.0.48
+    arg: SL_1.0.48
+    platform: SL
+    drive: LHD
+    requires: []
+    setup:
+      - 'local a1="$(sl_a1)"'
+    steps:
+      - action: 'Step 1: Vehicle first boots'
+        run:
+          - 'first_boot'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 2'
+          - 'expect_wbar Step1 none'
+      - action: 'Step 2: Launch App 1'
+        run:
+          - 'launch "$APP1"'
+        checks:
+          - 'expect_layout Step2 "$a1" 2'
+          - 'expect_wbar Step2 edge "$(drv_side)"'
+      - action: 'Step 3: Touch on Window bar then swipe $(oth_side)'
+        run:
+          - 'pull_edge_bar "$a1"'
+        checks:
+          - 'expect_layout Step3 "$MAP_PKG" 1 "$a1" 1'
+      - action: 'Step 4: Touch on Window bar then swipe $(drv_side)'
+        run:
+          - 'swipe_window_bar toward_map "$a1"'
+        checks:
+          - 'expect_layout Step4 "$a1" 2'
+          - 'expect_wbar Step4 edge "$(drv_side)"'
+
+  # 1.0.48 (LHD) / 1.0.49 (RHD) Case 1
+  - id: TC_SL_1.0.49
+    arg: SL_1.0.49
+    platform: SL
+    drive: RHD
+    requires: []
+    setup:
+      - 'local a1="$(sl_a1)"'
+    steps:
+      - action: 'Step 1: Vehicle first boots'
+        run:
+          - 'first_boot'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 2'
+          - 'expect_wbar Step1 none'
+      - action: 'Step 2: Launch App 1'
+        run:
+          - 'launch "$APP1"'
+        checks:
+          - 'expect_layout Step2 "$a1" 2'
+          - 'expect_wbar Step2 edge "$(drv_side)"'
+      - action: 'Step 3: Touch on Window bar then swipe $(oth_side)'
+        run:
+          - 'pull_edge_bar "$a1"'
+        checks:
+          - 'expect_layout Step3 "$MAP_PKG" 1 "$a1" 1'
+      - action: 'Step 4: Touch on Window bar then swipe $(drv_side)'
+        run:
+          - 'swipe_window_bar toward_map "$a1"'
+        checks:
+          - 'expect_layout Step4 "$a1" 2'
+          - 'expect_wbar Step4 edge "$(drv_side)"'
+
+  - id: TC_SL_1.0.50
+    arg: SL_1.0.50
+    platform: SL
+    drive: LHD/RHD
+    requires: [lapp, ax2]
+    setup:
+      - 'local a2="${AX2%%/*}"'
+      - 'local a1="$(sl_a1)" a2="${AX2%%/*}" l="${LAPP%%/*}"'
+    steps:
+      - action: 'Step 1: Vehicle first boots'
+        run:
+          - 'first_boot'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 2'
+          - 'expect_wbar Step1 none'
+      - action: 'Step 2: Launch App 1'
+        run:
+          - 'launch "$APP1"'
+        checks:
+          - 'expect_layout Step2 "$a1" 2'
+          - 'expect_wbar Step2 edge "$(drv_side)"'
+      - action: 'Step 3: Touch on Window bar then swipe $(oth_side)'
+        run:
+          - 'pull_edge_bar "$a1"'
+        checks:
+          - 'expect_layout Step3 "$MAP_PKG" 1 "$a1" 1'
+      - action: 'Step 4: Launch App 2'
+        run:
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step4 "$MAP_PKG" 1 "$a2" 1'
+      - action: 'Step 5: Touch on Window bar then swipe $(oth_side)'
+        run:
+          - 'swipe_window_bar toward_other "$a2"'
+        checks:
+          - 'expect_layout Step5 "$MAP_PKG" 2'
+          - 'expect_wbar Step5 edge "$(drv_side)"'
+      - action: 'Step 6: Launch App 2'
+        run:
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step6 "$a2" 2'
+          - 'expect_wbar Step6 edge "$(drv_side)"'
+      - action: 'Step 7: Touch on Window bar then swipe $(oth_side)'
+        run:
+          - 'pull_edge_bar "$a2"'
+        checks:
+          - 'expect_layout Step7 "$MAP_PKG" 1 "$a2" 1'
+      - action: 'Step 8: Launch landscape-only app'
+        run:
+          - 'launch "$LAPP"'
+        checks:
+          - 'expect_layout Step8 "$l" 2'
+          - 'expect_wbar Step8 none'
+      - action: 'Step 9: Launch App 2'
+        run:
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step9 "$MAP_PKG" 1 "$a2" 1'
+
+  - id: TC_SL_1.0.51
+    arg: SL_1.0.51
+    platform: SL
+    drive: LHD/RHD
+    requires: [lapp, ax2]
+    setup:
+      - 'local a1="$(sl_a1)" a2="${AX2%%/*}" l="${LAPP%%/*}"'
+      - 'local a1="$(sl_a1)" a2="${AX2%%/*}" l="${LAPP%%/*}"'
+    steps:
+      - action: 'Step 1: Vehicle first boots'
+        run:
+          - 'first_boot'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 2'
+          - 'expect_wbar Step1 none'
+      - action: 'Step 2: Launch App 1'
+        run:
+          - 'launch "$APP1"'
+        checks:
+          - 'expect_layout Step2 "$a1" 2'
+          - 'expect_wbar Step2 edge "$(drv_side)"'
+      - action: 'Step 3: Touch on Window bar then swipe $(oth_side)'
+        run:
+          - 'pull_edge_bar "$a1"'
+        checks:
+          - 'expect_layout Step3 "$MAP_PKG" 1 "$a1" 1'
+      - action: 'Step 4: Launch App 2'
+        run:
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step4 "$MAP_PKG" 1 "$a2" 1'
+      - action: 'Step 5: Touch on Window bar then swipe $(oth_side)'
+        run:
+          - 'swipe_window_bar toward_other "$a2"'
+        checks:
+          - 'expect_layout Step5 "$MAP_PKG" 2'
+          - 'expect_wbar Step5 edge "$(drv_side)"'
+      - action: 'Step 6: Launch App 2'
+        run:
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step6 "$a2" 2'
+          - 'expect_wbar Step6 edge "$(drv_side)"'
+      - action: 'Step 7: Touch on Window bar then swipe $(oth_side)'
+        run:
+          - 'pull_edge_bar "$a2"'
+        checks:
+          - 'expect_layout Step7 "$MAP_PKG" 1 "$a2" 1'
+      - action: 'Step 8: Launch landscape-only app'
+        run:
+          - 'launch "$LAPP"'
+        checks:
+          - 'expect_layout Step8 "$l" 2'
+          - 'expect_wbar Step8 none'
+      - action: 'Step 9: 3 fingers swipe down (landscape-only app)'
+        run:
+          - 'swipe3_down "$l"'
+        checks:
+          - 'expect_layout Step9 "$MAP_PKG" 1 "$a2" 1'
+      - action: 'Step 10: Launch App 1'
+        run:
+          - 'launch "$APP1"'
+        checks:
+          - 'expect_layout Step10 "$MAP_PKG" 1 "$a1" 1'
+      - action: 'Step 11: 3 fingers App 1 swap to the other side'
+        run:
+          - 'sl_swap3 "$a1"'
+        checks:
+          - 'expect_layout Step11 "$a1" 1 "$MAP_PKG" 1'
+      - action: 'Step 12: Launch App 2'
+        run:
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step12 "$a2" 1 "$MAP_PKG" 1'
+
+  - id: TC_SL_1.0.52
+    arg: SL_1.0.52
+    platform: SL
+    drive: LHD/RHD
+    requires: [ax2]
+    setup:
+      - 'local a1="$(sl_a1)" a2="${AX2%%/*}"'
+    steps:
+      - action: 'Step 1: Vehicle first boots'
+        run:
+          - 'first_boot'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 2'
+          - 'expect_wbar Step1 none'
+      - action: 'Step 2: Launch App 1'
+        run:
+          - 'launch "$APP1"'
+        checks:
+          - 'expect_layout Step2 "$a1" 2'
+          - 'expect_wbar Step2 edge "$(drv_side)"'
+      - action: 'Step 3: Launch App 2'
+        run:
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step3 "$a2" 2'
+          - 'expect_wbar Step3 edge "$(drv_side)"'
+
+  # 1.0.53 (LHD) / 1.0.54 (RHD): Map 1 + App 1 1; swipe the Window bar toward Map -> App 1 2 cells
+  - id: TC_SL_1.0.53
+    arg: SL_1.0.53
+    platform: SL
+    drive: LHD
+    requires: []
+    setup:
+      - 'local a1="$(sl_a1)"'
+    steps:
+      - action: 'Step 1: Touch on Window bar then swipe $(drv_side)'
+        run:
+          - 'swipe_window_bar toward_map "$a1"'
+        checks:
+          - 'expect_layout Step1 "$a1" 2'
+          - 'expect_wbar Step1 edge "$(drv_side)"'
+
+  # 1.0.53 (LHD) / 1.0.54 (RHD): Map 1 + App 1 1; swipe the Window bar toward Map -> App 1 2 cells
+  - id: TC_SL_1.0.54
+    arg: SL_1.0.54
+    platform: SL
+    drive: RHD
+    requires: []
+    setup:
+      - 'local a1="$(sl_a1)"'
+    steps:
+      - action: 'Step 1: Touch on Window bar then swipe $(drv_side)'
+        run:
+          - 'swipe_window_bar toward_map "$a1"'
+        checks:
+          - 'expect_layout Step1 "$a1" 2'
+          - 'expect_wbar Step1 edge "$(drv_side)"'
+
+  # 1.0.55 (LHD) / 1.0.56 (RHD) and 1.0.57 (LHD) / 1.0.58 (RHD)
+  - id: TC_SL_1.0.55
+    arg: SL_1.0.55
+    platform: SL
+    drive: LHD
+    requires: [lapp, ax2]
+    setup:
+      - 'local a1="$(sl_a1)" a2="${AX2%%/*}" l="${LAPP%%/*}"'
+    steps:
+      - action: 'Step 1: Touch 3 fingers on the Map and swipe'
+        run:
+          - 'sl_swap3 "$MAP_PKG"'
+        checks:
+          - 'expect_layout Step1 "$a1" 1 "$MAP_PKG" 1'
+      - action: 'Step 2: Launch App 2'
+        run:
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step2 "$a2" 1 "$MAP_PKG" 1'
+      - action: 'Step 3: Touch on window bar and swipe $(oth_side)'
+        run:
+          - 'swipe_window_bar toward_map "$a2"'
+        checks:
+          - 'expect_layout Step3 "$a2" 2'
+          - 'expect_wbar Step3 edge "$(drv_side)"'
+      - action: 'Step 4: Launch Landscape only app'
+        run:
+          - 'launch "$LAPP"'
+        checks:
+          - 'expect_layout Step4 "$l" 2'
+          - 'expect_wbar Step4 none'
+
+  # 1.0.55 (LHD) / 1.0.56 (RHD) and 1.0.57 (LHD) / 1.0.58 (RHD)
+  - id: TC_SL_1.0.56
+    arg: SL_1.0.56
+    platform: SL
+    drive: RHD
+    requires: [lapp, ax2]
+    setup:
+      - 'local a1="$(sl_a1)" a2="${AX2%%/*}" l="${LAPP%%/*}"'
+    steps:
+      - action: 'Step 1: Touch 3 fingers on the Map and swipe'
+        run:
+          - 'sl_swap3 "$MAP_PKG"'
+        checks:
+          - 'expect_layout Step1 "$a1" 1 "$MAP_PKG" 1'
+      - action: 'Step 2: Launch App 2'
+        run:
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step2 "$a2" 1 "$MAP_PKG" 1'
+      - action: 'Step 3: Touch on window bar and swipe $(oth_side)'
+        run:
+          - 'swipe_window_bar toward_map "$a2"'
+        checks:
+          - 'expect_layout Step3 "$a2" 2'
+          - 'expect_wbar Step3 edge "$(drv_side)"'
+      - action: 'Step 4: Launch Landscape only app'
+        run:
+          - 'launch "$LAPP"'
+        checks:
+          - 'expect_layout Step4 "$l" 2'
+          - 'expect_wbar Step4 none'
+
+  # 1.0.55 (LHD) / 1.0.56 (RHD) and 1.0.57 (LHD) / 1.0.58 (RHD)
+  - id: TC_SL_1.0.57
+    arg: SL_1.0.57
+    platform: SL
+    drive: LHD
+    requires: [lapp, ax2]
+    setup:
+      - 'local a1="$(sl_a1)" a2="${AX2%%/*}" l="${LAPP%%/*}"'
+    steps:
+      - action: 'Step 1: Touch 3 fingers on the Map and swipe'
+        run:
+          - 'sl_swap3 "$MAP_PKG"'
+        checks:
+          - 'expect_layout Step1 "$a1" 1 "$MAP_PKG" 1'
+      - action: 'Step 2: Launch App 2'
+        run:
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step2 "$a2" 1 "$MAP_PKG" 1'
+      - action: 'Step 3: Touch on window bar and swipe $(drv_side)'
+        run:
+          - 'swipe_window_bar toward_other "$a2"'
+        checks:
+          - 'expect_layout Step3 "$MAP_PKG" 2'
+          - 'expect_wbar Step3 edge "$(drv_side)"'
+      - action: 'Step 4: Touch 3 fingers on the map and swipe down'
+        run:
+          - 'swipe3_down "$MAP_PKG" 0'
+        checks:
+          - 'expect_toast Step4 "" "$TOAST_NAVI_CLOSE"'
+
+  # 1.0.55 (LHD) / 1.0.56 (RHD) and 1.0.57 (LHD) / 1.0.58 (RHD)
+  - id: TC_SL_1.0.58
+    arg: SL_1.0.58
+    platform: SL
+    drive: RHD
+    requires: [lapp, ax2]
+    setup:
+      - 'local a1="$(sl_a1)" a2="${AX2%%/*}" l="${LAPP%%/*}"'
+    steps:
+      - action: 'Step 1: Touch 3 fingers on the Map and swipe'
+        run:
+          - 'sl_swap3 "$MAP_PKG"'
+        checks:
+          - 'expect_layout Step1 "$a1" 1 "$MAP_PKG" 1'
+      - action: 'Step 2: Launch App 2'
+        run:
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step2 "$a2" 1 "$MAP_PKG" 1'
+      - action: 'Step 3: Touch on window bar and swipe $(drv_side)'
+        run:
+          - 'swipe_window_bar toward_other "$a2"'
+        checks:
+          - 'expect_layout Step3 "$MAP_PKG" 2'
+          - 'expect_wbar Step3 edge "$(drv_side)"'
+      - action: 'Step 4: Touch 3 fingers on the map and swipe down'
+        run:
+          - 'swipe3_down "$MAP_PKG" 0'
+        checks:
+          - 'expect_toast Step4 "" "$TOAST_NAVI_CLOSE"'
+
+  # 1.0.59: Phone app + double taps on Navi (see the TC for the expected result of every step)
+  - id: TC_SL_1.0.59
+    arg: SL_1.0.59
+    platform: SL
+    drive: LHD/RHD
+    requires: [phone, vc]
+    setup:
+      - 'local p="${PHONE%%/*}" v="${VC%%/*}"'
+    steps:
+      - action: 'Step 0: Navi shows 2 slots'
+        run:
+          - 'first_boot'
+        checks:
+          - 'expect_layout Step0 "$MAP_PKG" 2'
+      - action: 'Step 1: Launch Phone app'
+        run:
+          - 'launch "$PHONE"'
+        checks:
+          - 'expect_layout Step1 "$p" 2'
+          - 'expect_wbar Step1 edge "$(drv_side)"'
+      - action: 'Step 2: Double tap Phone app'
+        run:
+          - 'dtap3 "$p"'
+          - 'sleep 3'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 1 "$p" 1'
+          - 'expect_wbar Step2 middle'
+      - action: 'Step 3: Double tap Navi app'
+        run:
+          - 'dtap3 "$MAP_PKG"'
+          - 'sleep 3'
+        checks:
+          - 'expect_layout Step3 "$MAP_PKG" 2'
+          - 'expect_wbar Step3 edge "$(drv_side)"'
+      - action: 'Step 4: Double tap Navi app'
+        run:
+          - 'dtap3 "$MAP_PKG"'
+          - 'sleep 3'
+        checks:
+          - 'expect_layout Step4 "$p" 1 "$MAP_PKG" 1'
+          - 'expect_wbar Step4 middle'
+      - action: 'Step 5: Double tap Navi app'
+        run:
+          - 'dtap3 "$MAP_PKG"'
+          - 'sleep 3'
+        checks:
+          - 'expect_layout Step5 "$MAP_PKG" 2'
+          - 'expect_wbar Step5 edge "$(drv_side)"'
+      - action: 'Step 6: Launch Vehicle control'
+        run:
+          - 'launch "$VC"'
+        checks:
+          - 'expect_layout Step6 "$v" 2'
+          - 'expect_wbar Step6 none'
+      - action: 'Step 7: Double tap Vehicle control (no action, Toast)'
+        run:
+          - 'dtap3 "$v"'
+        checks:
+          - 'expect_toast Step7 RESIZE_NOT_SUPPORTED "$TOAST_RESIZE_SL"'
+      - run:
+          - 'sleep 3'
+        checks:
+          - 'expect_layout Step7b "$v" 2'
+      - action: 'Step 8: Launch Navi'
+        run:
+          - 'launch "$MAP_PKG"'
+        checks:
+          - 'expect_layout Step8 "$MAP_PKG" 2'
+          - 'expect_wbar Step8 none'
+      - action: 'Step 9: Double tap Navi'
+        run:
+          - 'dtap3 "$MAP_PKG"'
+          - 'sleep 3'
+        checks:
+          - 'expect_layout Step9 "$p" 1 "$MAP_PKG" 1'
+          - 'expect_wbar Step9 middle'
+      - action: 'Step 10: Swipe down Phone app'
+        run:
+          - 'swipe3_down "$p"'
+        checks:
+          - 'expect_layout Step10 "$v" 2'
+          - 'expect_wbar Step10 none'
+      - action: 'Step 11: Launch Navi'
+        run:
+          - 'launch "$MAP_PKG"'
+        checks:
+          - 'expect_layout Step11 "$MAP_PKG" 2'
+          - 'expect_wbar Step11 none'
+      - action: 'Step 12: Double tap Navi'
+        run:
+          - 'dtap3 "$MAP_PKG"'
+          - 'sleep 3'
+        checks:
+          - 'expect_layout Step12 "$MAP_PKG" 2'
+
+  - id: TC_SL_1.0.13
+    arg: SL_1.0.13
+    platform: SL
+    drive: LHD/RHD
+    requires: [guide_pkg]
+    setup:
+      - 'precondition 1'
+    steps:
+      - action: 'Step 1: Open HomeScreenGuide'
+        run:
+          - 'sl_open_guide Step1'
+          - 'local before=$LAST_LAYOUT'
+      - action: 'Step 2: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step2'
+        checks:
+          - 'expect_full Step2 S1S2'
+      - action: 'Step 3: Tap Show SystemBars'
+        run:
+          - 'show_bars Step3'
+        checks:
+          - 'expect_same_layout Step3 "$before"'
+
+  - id: TC_SL_1.0.14
+    arg: SL_1.0.14
+    platform: SL
+    drive: LHD/RHD
+    requires: [guide_pkg]
+    setup:
+      - 'precondition 1'
+    steps:
+      - action: 'Step 1: Open HomeScreenGuide'
+        run:
+          - 'sl_open_guide Step1'
+      - action: 'Step 2: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step2'
+        checks:
+          - 'expect_full Step2 S1S2'
+      - action: 'Step 3: Launch App 1 (${APP1%%/*})'
+        run:
+          - 'launch "$APP1"'
+        checks:
+          - 'expect_layout Step3 "$MAP_PKG" 1 "${APP1%%/*}" 1'
+
+  - id: TC_SL_1.0.15
+    arg: SL_1.0.15
+    platform: SL
+    drive: LHD/RHD
+    requires: [guide_pkg, lapp]
+    setup:
+      - 'precondition 1'
+    steps:
+      - action: 'Step 1: Open HomeScreenGuide'
+        run:
+          - 'sl_open_guide Step1'
+      - action: 'Step 2: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step2'
+        checks:
+          - 'expect_full Step2 S1S2'
+      - action: 'Step 3: Launch landscape app (${LAPP%%/*}, $(echo LANDSCAPE))'
+        run:
+          - 'launch "$LAPP"'
+          - 'log "  requestedOrientation=$(requested_orientation "${LAPP%%/*}")"'
+        checks:
+          - 'expect_layout Step3 "${LAPP%%/*}" 2'
+
+  - id: TC_SL_1.0.16
+    arg: SL_1.0.16
+    platform: SL
+    drive: LHD/RHD
+    requires: [guide_pkg]
+    setup:
+      - 'precondition 0'
+    steps:
+      - action: 'Step 1: Launch HomeScreenGuide'
+        run:
+          - 'sl_open_guide Step1'
+      - action: 'Step 2: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step2'
+        checks:
+          - 'expect_popup Step2'
+      - action: 'Step 3: Click Cancel (Use App Screen Only)'
+        run:
+          - 'if tap_node ''id/btn_cancel$'' cancel; then sleep 2; expect_full Step3 S2; else record Step3 FAIL "không tìm thấy nút Cancel"; fi'
+      - action: 'Step 4: Select Show SystemBars and exit'
+        run:
+          - 'show_bars Step4'
+        checks:
+          - 'expect_layout Step4 "$MAP_PKG" 1 "$GUIDE_PKG" 1'
+      - run:
+          - 'vhal $P_SAFETY 0 1'
+
+  - id: TC_SL_1.0.17
+    arg: SL_1.0.17
+    platform: SL
+    drive: LHD/RHD
+    requires: [guide_pkg]
+    setup:
+      - 'precondition 0'
+    steps:
+      - action: 'Step 1: Launch HomeScreenGuide'
+        run:
+          - 'sl_open_guide Step1'
+      - action: 'Step 2: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step2'
+        checks:
+          - 'expect_popup Step2'
+      - action: 'Step 3: Click OK (Use Full Screen) + safety mode ON within 2s'
+        run:
+          - |-
+              if tap_node 'id/btn_confirm$' ok; then vhal $P_SAFETY 0 1; sleep 2; expect_full Step3 S1S2
+              else record Step3 FAIL "không tìm thấy nút OK"; vhal $P_SAFETY 0 1; fi
+      - action: 'Step 4: Select Show SystemBars and exit'
+        run:
+          - 'show_bars Step4'
+        checks:
+          - 'expect_layout Step4 "$MAP_PKG" 1 "$GUIDE_PKG" 1'
+
+  # Dev mode off: CLU availability goes back to the real cluster signal -> full screen only in S2
+  - id: TC_SL_1.0.18
+    arg: SL_1.0.18
+    platform: SL
+    drive: LHD/RHD
+    requires: [guide_pkg]
+    setup:
+      - 'precondition 1 off'
+    steps:
+      - action: 'Step 1: Open HomeScreenGuide'
+        run:
+          - 'sl_open_guide Step1'
+          - 'local before=$LAST_LAYOUT'
+      - action: 'Step 2: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step2'
+        checks:
+          - 'expect_full Step2 S2'
+      - action: 'Step 3: Show SystemBars'
+        run:
+          - 'show_bars Step3'
+        checks:
+          - 'expect_same_layout Step3 "$before"'
+
+  - id: TC_SL_1.0.19
+    arg: SL_1.0.19
+    platform: SL
+    drive: LHD/RHD
+    requires: [guide_pkg]
+    setup:
+      - 'precondition 1 off'
+    steps:
+      - action: 'Step 1: Open HomeScreenGuide'
+        run:
+          - 'sl_open_guide Step1'
+      - action: 'Step 2: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step2'
+        checks:
+          - 'expect_full Step2 S2'
+      - action: 'Step 3: Open App 1 (${APP1%%/*})'
+        run:
+          - 'launch "$APP1"'
+        checks:
+          - 'expect_layout Step3 "$MAP_PKG" 1 "${APP1%%/*}" 1'
+
+  - id: TC_SL_1.0.20
+    arg: SL_1.0.20
+    platform: SL
+    drive: LHD/RHD
+    requires: [guide_pkg, lapp]
+    setup:
+      - 'precondition 1 off'
+    steps:
+      - action: 'Step 1: Open HomeScreenGuide'
+        run:
+          - 'sl_open_guide Step1'
+      - action: 'Step 2: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step2'
+        checks:
+          - 'expect_full Step2 S2'
+      - action: 'Step 3: Launch landscape app (${LAPP%%/*})'
+        run:
+          - 'launch "$LAPP"'
+          - 'log "  requestedOrientation=$(requested_orientation "${LAPP%%/*}")"'
+        checks:
+          - 'expect_layout Step3 "${LAPP%%/*}" 2'

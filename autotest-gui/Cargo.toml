@@ -1,0 +1,21 @@
+[package]
+name = "autotest-gui"
+version = "0.1.0"
+edition = "2021"
+description = "GUI to run the HomeScreen auto-test.sh test cases on Linux, macOS and Windows"
+
+[dependencies]
+eframe = "0.31"
+rfd = "0.15"
+open = "5"
+raw-window-handle = "0.6"
+
+# Wayland: raise the running window with the activation token of a second start (GNOME refuses plain focus requests)
+[target.'cfg(target_os = "linux")'.dependencies]
+wayland-client = { version = "0.31", features = ["system", "dlopen"] }
+wayland-backend = { version = "0.3", features = ["client_system", "dlopen"] }
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }
+
+[profile.release]
+opt-level = 2
+strip = true

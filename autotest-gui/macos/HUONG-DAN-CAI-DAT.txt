@@ -1,0 +1,18 @@
+HomeScreen AutoTest cho macOS (Apple Silicon M1/M2/M3/M4 và Intel, macOS 11 trở lên)
+
+1. Kéo "HomeScreen AutoTest" vào thư mục Applications (biểu tượng bên cạnh).
+
+2. Lần mở đầu tiên: ứng dụng chưa được ký bằng chứng chỉ Apple Developer nên macOS sẽ chặn
+   ("không thể mở vì không xác minh được nhà phát triển" hoặc "ứng dụng bị hỏng"). Làm MỘT trong hai cách:
+   a) Mở Applications, chuột phải vào "HomeScreen AutoTest" > Open (Mở) > Open.
+      macOS 15 trở lên: mở thử một lần, rồi vào System Settings > Privacy & Security, kéo xuống,
+      bấm "Open Anyway" (Vẫn mở) cạnh dòng HomeScreen AutoTest, nhập mật khẩu máy.
+   b) Hoặc mở Terminal và chạy:
+        xattr -dr com.apple.quarantine "/Applications/HomeScreen AutoTest.app"
+      rồi mở ứng dụng như bình thường.
+   Các lần sau mở bình thường.
+
+3. Nút "Thành phần máy tính" trong ứng dụng kiểm tra và cài những gì còn thiếu để chạy test
+   (adb, Python 3, ...). Cắm thiết bị qua USB, bật USB debugging, chọn thiết bị rồi bấm "Kiểm tra môi trường".
+
+Kết quả test được lưu ở ~/AutoTest-results (đổi được trong ứng dụng).

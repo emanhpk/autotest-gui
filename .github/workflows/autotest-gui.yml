@@ -1,0 +1,72 @@
+# Builds the HomeScreen AutoTest GUI for Linux, macOS and Windows.
+# Run it from the Actions tab (workflow_dispatch) or on every push touching the GUI / script / test cases / APKs;
+# the results are attached to the run as artifacts: Linux / Windows binaries, and for macOS an installer
+# HomeScreen-AutoTest-macOS-<version>.dmg (one app for Apple Silicon + Intel).
+name: autotest-gui
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "autotest-gui/**"
+      - "auto-test.sh"
+      - "auto-test.yaml"
+      - "*.apk"
+      - ".github/workflows/autotest-gui.yml"
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            artifact: autotest-gui-linux-x86_64
+            binary: autotest-gui
+          - os: windows-latest
+            artifact: autotest-gui-windows-x86_64
+            binary: autotest-gui.exe
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: autotest-gui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Linux build dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libgtk-3-dev
+      - run: cargo test --release
+      - run: cargo build --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: autotest-gui/target/release/${{ matrix.binary }}
+
+  macos:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: autotest-gui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - run: cargo test --release
+      - name: Build Apple Silicon + Intel
+        run: |
+          cargo build --release --target aarch64-apple-darwin
+          cargo build --release --target x86_64-apple-darwin
+          lipo -create -output target/autotest-gui-universal \
+            target/aarch64-apple-darwin/release/autotest-gui target/x86_64-apple-darwin/release/autotest-gui
+          lipo -info target/autotest-gui-universal
+      - name: Package .app + .dmg
+        run: |
+          version=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          mkdir -p target/macos
+          bash macos/make-app.sh target/autotest-gui-universal "$version" target/macos
+      - uses: actions/upload-artifact@v4
+        with:
+          name: autotest-gui-macos
+          path: autotest-gui/target/macos/*.dmg
