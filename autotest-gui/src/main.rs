@@ -1234,14 +1234,15 @@ impl App {
         self.setup_rx = None;
         self.setup_busy = false;
         self.reqs = reqs;
-        self.setup_selected = self.reqs.iter().filter(|r| !r.ok && r.installable()).map(|r| r.tool).collect();
+        // pre-ticked: missing required components; optional ones only when the user ticks them
+        self.setup_selected = self.reqs.iter().filter(|r| !r.ok && r.installable() && r.tool.required()).map(|r| r.tool).collect();
         // open by itself when something required is missing, or right after an install to show the outcome
         if after_install {
             self.setup_done = true;
             self.setup_open = true;
             self.bash = runner::find_bash();
             self.refresh_devices(ctx);
-        } else if self.reqs.iter().any(|r| !r.ok && (r.tool.required() || r.installable())) {
+        } else if self.reqs.iter().any(|r| !r.ok && r.tool.required()) {
             self.setup_open = true;
         }
     }
@@ -1277,8 +1278,11 @@ impl App {
                     });
                     return;
                 }
-                if self.reqs.iter().all(|r| r.ok) {
+                if self.reqs.iter().all(|r| r.ok || !r.tool.required()) {
                     ui.label(RichText::new(tr("✓ Máy tính đã có đủ thành phần để chạy test.", "✓ This computer has everything needed to run the tests.")).color(Status::Pass.color()).strong());
+                    if self.reqs.iter().any(|r| !r.ok) {
+                        ui.label(RichText::new(tr("Thành phần không bắt buộc: tick vào ô \"cài\" nếu muốn cài.", "Optional components: tick \"install\" to install them.")).small());
+                    }
                     ui.add_space(14.0);
                 }
                 // one padded, rounded card per row (striped), the status column takes the remaining width
@@ -1294,6 +1298,7 @@ impl App {
                         ui.label(bold(tr("Trạng thái", "Status")));
                     });
                 });
+                let mut toggled: Option<setup::Tool> = None;
                 for (i, r) in self.reqs.iter().enumerate() {
                     let fill = if i % 2 == 0 { ui.visuals().faint_bg_color } else { Color32::TRANSPARENT };
                     row_frame(fill).show(ui, |ui| {
@@ -1302,13 +1307,31 @@ impl App {
                             ui.spacing_mut().item_spacing.x = COL_GAP;
                             ui.vertical(|ui| {
                                 ui.set_width(NAME_W);
-                                ui.label(bold(r.tool.name()));
+                                if r.tool.required() {
+                                    ui.label(bold(r.tool.name()));
+                                } else {
+                                    ui.label(bold(format!("{} {}", r.tool.name(), tr("(không bắt buộc)", "(optional)"))));
+                                }
                                 ui.label(RichText::new(r.tool.purpose()).small());
                             });
                             ui.vertical(|ui| {
                                 ui.set_width(ui.available_width());
                                 if r.ok {
                                     ui.add(egui::Label::new(RichText::new(format!("✓ {}", r.found)).color(Status::Pass.color())).wrap());
+                                } else if !r.tool.required() {
+                                    // optional: never blocks the app, installed only when ticked
+                                    ui.horizontal(|ui| {
+                                        ui.label(RichText::new(tr("chưa có - bỏ qua được", "not installed - can be skipped")).color(Status::Blocked.color()).strong());
+                                        if r.installable() {
+                                            let mut on = self.setup_selected.contains(&r.tool);
+                                            if ui.add_enabled(!self.setup_busy, egui::Checkbox::new(&mut on, tr("cài", "install"))).changed() {
+                                                toggled = Some(r.tool);
+                                            }
+                                        }
+                                    });
+                                    if !r.installable() {
+                                        ui.add(egui::Label::new(RichText::new(trf!("cài tay: {}", "install by hand: {}", r.manual)).small().color(Status::Blocked.color())).wrap());
+                                    }
                                 } else {
                                     ui.label(RichText::new(tr("thiếu", "missing")).color(Status::Fail.color()).strong());
                                     if !r.installable() {
@@ -1319,6 +1342,13 @@ impl App {
                             });
                         });
                     });
+                }
+                if let Some(t) = toggled {
+                    if let Some(i) = self.setup_selected.iter().position(|s| *s == t) {
+                        self.setup_selected.remove(i);
+                    } else {
+                        self.setup_selected.push(t);
+                    }
                 }
                 ui.add_space(24.0);
                 ui.horizontal(|ui| {
@@ -1406,6 +1436,10 @@ impl App {
         let selftest = std::env::var("AUTOTEST_SELFTEST").ok();
         if selftest.as_deref() == Some("check") && self.frames == 30 {
             self.start(ctx, true);
+        }
+        // AUTOTEST_SELFTEST=setup opens "Thành phần máy tính" once the computer check is done
+        if selftest.as_deref() == Some("setup") && !self.reqs.is_empty() && !self.setup_busy {
+            self.setup_open = true;
         }
         // AUTOTEST_SELFTEST=install presses "Cài đặt" in the setup window and waits for the installer
         if selftest.as_deref() == Some("install") && self.setup_open && !self.setup_busy && !self.setup_done && !self.setup_selected.is_empty() && self.frames > 30 {

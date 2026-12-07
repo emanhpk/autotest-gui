@@ -48,10 +48,11 @@ Platform-Tools và ffmpeg bản dựng sẵn được đặt trong thư mục c�
 `%LOCALAPPDATA%\autotest-gui`) và chỉ được dùng khi máy chưa có adb / ffmpeg nào khác.
 Biến môi trường `AUTOTEST_BASH` chỉ định bash khác nếu cần.
 
-Tạm thời "Thành phần máy tính" không kiểm tra / cài Pillow và ffmpeg (cài lâu; `SKIP_PILLOW_FFMPEG` trong
-`src/setup.rs`). Test vẫn chạy được khi thiếu chúng; muốn có thì tự cài, vd Ubuntu: `sudo apt install -y python3-pil ffmpeg`,
-macOS: `python3 -m pip install --user pillow` + `brew install ffmpeg`, Windows: `python -m pip install --user pillow` +
-`winget install -e --id Gyan.FFmpeg`.
+Pillow và ffmpeg tạm thời là thành phần **không bắt buộc** trong "Thành phần máy tính" (cài lâu;
+`PILLOW_FFMPEG_OPTIONAL` trong `src/setup.rs`): vẫn được liệt kê, thiếu thì ghi "chưa có - bỏ qua được", không chặn ứng
+dụng, chỉ cài khi tick ô "cài". Test vẫn chạy được khi thiếu chúng; tự cài bằng tay: Ubuntu
+`sudo apt install -y python3-pil ffmpeg`, macOS `python3 -m pip install --user pillow` + `brew install ffmpeg`, Windows
+`python -m pip install --user pillow` + `winget install -e --id Gyan.FFmpeg`.
 
 Những việc không ứng dụng nào làm thay được: bấm "Allow USB debugging" trên thiết bị lần đầu; trên Windows, driver USB
 của thiết bị (nếu Windows không tự nhận).

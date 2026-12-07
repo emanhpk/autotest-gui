@@ -45,19 +45,17 @@ impl Tool {
             Tool::UsbAccess => tr("adb mở được thiết bị USB mà không cần root", "lets adb open USB devices without root"),
         }
     }
-    /// Every component is required: the app does not open until all of them are present.
+    /// Required components: the app does not open until all of them are present. Optional ones (Pillow, ffmpeg for
+    /// now: installing them takes long) are listed, never block the app and are installed only when ticked;
+    /// auto-test.sh runs without them (no Pillow = FAIL screenshots without boxes / error text, no ffmpeg = videos
+    /// over 180 s kept in parts).
     pub fn required(self) -> bool {
-        true
-    }
-    /// Not checked / installed by the app for now (installing them takes long). auto-test.sh runs without them:
-    /// no Pillow = FAIL screenshots without boxes / error text, no ffmpeg = videos over 180 s kept in parts.
-    pub fn skipped_for_now(self) -> bool {
-        SKIP_PILLOW_FFMPEG && matches!(self, Tool::Pillow | Tool::Ffmpeg)
+        !(PILLOW_FFMPEG_OPTIONAL && matches!(self, Tool::Pillow | Tool::Ffmpeg))
     }
 }
 
-/// Temporarily leave Pillow and ffmpeg out of "Thành phần máy tính" (set to false to check / install them again).
-const SKIP_PILLOW_FFMPEG: bool = true;
+/// Pillow and ffmpeg are optional in "Thành phần máy tính" (false: required again, like the other components).
+const PILLOW_FFMPEG_OPTIONAL: bool = true;
 
 #[derive(Clone, Debug)]
 pub struct Req {
@@ -339,7 +337,6 @@ pub fn detect() -> Vec<Req> {
             manual: format!("sudo sh -c 'echo {UDEV_RULE:?} > {UDEV_RULE_FILE} && udevadm control --reload-rules && udevadm trigger'"),
         });
     }
-    reqs.retain(|r| !r.tool.skipped_for_now());
     reqs
 }
 
@@ -678,11 +675,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn pillow_and_ffmpeg_skipped_for_now() {
+    fn pillow_and_ffmpeg_listed_but_optional() {
         let tools: Vec<Tool> = detect().iter().map(|r| r.tool).collect();
-        assert!(tools.contains(&Tool::Python) && tools.contains(&Tool::Adb));
-        if SKIP_PILLOW_FFMPEG {
-            assert!(!tools.contains(&Tool::Pillow) && !tools.contains(&Tool::Ffmpeg));
+        for t in [Tool::Python, Tool::Adb, Tool::Pillow, Tool::Ffmpeg] {
+            assert!(tools.contains(&t), "{t:?} not listed");
         }
+        assert!(Tool::Python.required() && Tool::Adb.required() && Tool::Bash.required());
+        assert_eq!(Tool::Pillow.required(), !PILLOW_FFMPEG_OPTIONAL);
+        assert_eq!(Tool::Ffmpeg.required(), !PILLOW_FFMPEG_OPTIONAL);
     }
 }
