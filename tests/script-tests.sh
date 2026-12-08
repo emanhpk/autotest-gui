@@ -34,18 +34,22 @@ check "generated bash syntax" bash -n "$GEN"
 ( . "$GEN"; for t in "${W_TCS[@]}" "${SL_TCS[@]}"; do declare -F "tc_${t//./_}" >/dev/null || exit 1; done ) \
   && ok "one function per test case" || fail "one function per test case"
 
-bad() {   # <name> <sed expression applied to the first test case> <expected text in the error>
-  sed "$2" "$ROOT/auto-test.yaml" > "$TMP/bad.yaml"
+first() {   # <regex> <replacement>: auto-test.yaml with the first matching line replaced, on stdout
+  # (not sed "0,/re/": that is GNU sed only, and macOS has BSD sed)
+  "$PY" -I -c 'import re, sys; sys.stdout.write(re.sub(sys.argv[1], lambda m: sys.argv[2], open(sys.argv[3], encoding="utf-8").read(), count=1, flags=re.M))' "$1" "$2" "$ROOT/auto-test.yaml"
+}
+bad() {   # <name> <regex of a line of the first test case> <replacement> <expected text in the error>
+  first "$2" "$3" > "$TMP/bad.yaml"
   if "$PY" -I "$ROOT/lib/tc_loader.py" "$TMP/bad.yaml" >/dev/null 2>"$TMP/err"; then fail "loader rejects $1" "accepted"
-  elif grep -q "bad.yaml:[0-9]*: .*$3" "$TMP/err"; then ok "loader rejects $1"
+  elif grep -q "bad.yaml:[0-9]*: .*$4" "$TMP/err"; then ok "loader rejects $1"
   else fail "loader rejects $1" "$(cat "$TMP/err")"; fi
 }
-bad "unknown requires" '0,/    requires: \[lapp\]/s//    requires: [lappp]/' "'requires' không có giá trị 'lappp'"
-bad "unknown needs" '0,/    requires: \[lapp\]/s//    needs: [fly]/' "'needs' không có giá trị 'fly'"
-bad "bad start" '0,/    requires: \[lapp\]/s//    start: later/' "start phải là"
-bad "bad drive" '0,/    drive: LHD\/RHD/s//    drive: both/' "drive phải là"
-bad "id / arg mismatch" '0,/  - id: TC_W_1.0.2$/s//  - id: TC_W_1.0.1/' "id 'TC_W_1.0.1' không khớp"
-bad "unknown key" '0,/    requires: \[lapp\]/s//    requirez: [lapp]/' "khoá 'requirez' không hợp lệ"
+bad "unknown requires" '^    requires: \[lapp\]$' '    requires: [lappp]' "'requires' không có giá trị 'lappp'"
+bad "unknown needs" '^    requires: \[lapp\]$' '    needs: [fly]' "'needs' không có giá trị 'fly'"
+bad "bad start" '^    requires: \[lapp\]$' '    start: later' "start phải là"
+bad "bad drive" '^    drive: LHD/RHD$' '    drive: both' "drive phải là"
+bad "id / arg mismatch" '^  - id: TC_W_1\.0\.2$' '  - id: TC_W_1.0.1' "id 'TC_W_1.0.1' không khớp"
+bad "unknown key" '^    requires: \[lapp\]$' '    requirez: [lapp]' "khoá 'requirez' không hợp lệ"
 
 # ---- --events output (lib/core.sh)
 (
@@ -113,7 +117,8 @@ for k in sorted(set(vi) & set(en)):
     if ph(vi[k]) != ph(en[k]): print(f"{k}: placeholders {ph(vi[k])} / {ph(en[k])}")
 code = ""
 for d, _, files in os.walk(root):
-    if "/autotest-gui" in d or "/.git" in d or "/tests" in d: continue
+    rel = "/" + os.path.relpath(d, root)   # relative: the checkout itself may sit in a folder named autotest-gui (CI)
+    if rel.startswith(("/autotest-gui", "/.git", "/tests")): continue
     for f in files:
         if f.endswith((".sh", ".yaml", ".py")): code += open(os.path.join(d, f), encoding="utf-8").read()
 used = set(re.findall(r"\bmsg ([a-z_]+\.[a-z0-9_.]+)", code)) | set(re.findall(r"""\bT\(["']([a-z_]+\.[a-z0-9_.]+)""", code))
@@ -126,7 +131,7 @@ got=$( . "$ROOT/lib/core.sh"; printf '%s\n' 'a.b = x {v} \sy\\n\n z\s' '# c' 'k.
   msg a.b v '& \ "$x" {v}'; echo "|$(msg k.q)|$(msg no.such)|" )
 eq "msg fills in and unescapes" "$got" "$(printf '%s\n' 'x & \ "$x" {v}  y\n' ' z |1|no.such|')"
 eq "script errors in English" "$(bash "$ROOT/auto-test.sh" --lang en --video x 2>&1)" "--video must be fail, all or none"
-sed '0,/    requires: \[lapp\]/s//    requirez: [lapp]/' "$ROOT/auto-test.yaml" > "$TMP/bad.yaml"
+first '^    requires: \[lapp\]$' '    requirez: [lapp]' > "$TMP/bad.yaml"
 "$PY" -I "$ROOT/lib/tc_loader.py" "$TMP/bad.yaml" en >/dev/null 2>"$TMP/err"
 check "loader errors in English" grep -q "key 'requirez' is not valid" "$TMP/err"
 
