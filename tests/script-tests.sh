@@ -9,7 +9,12 @@ PY=python3; command -v python3 >/dev/null 2>&1 || PY=python
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 FAILS=0; N=0
 ok()   { N=$((N+1)); echo "ok   $1"; }
-fail() { N=$((N+1)); FAILS=$((FAILS+1)); echo "FAIL $1${2:+: $2}"; }
+fail() {
+  N=$((N+1)); FAILS=$((FAILS+1)); echo "FAIL $1${2:+: $2}"
+  # on GitHub Actions also as an annotation: readable on the run page (and its API) without the full log
+  [ "${GITHUB_ACTIONS:-}" = true ] && echo "::error title=script test::$1${2:+: $(printf '%s' "$2" | tr '\n' ' ' | cut -c1-300)}"
+  return 0
+}
 check() { local name=$1; shift; if "$@"; then ok "$name"; else fail "$name"; fi; }
 eq() { [ "$2" = "$3" ] && ok "$1" || fail "$1" "expected [$3], got [$2]"; }
 
