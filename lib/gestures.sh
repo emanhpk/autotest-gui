@@ -72,42 +72,48 @@ pull_edge_bar() {
   log "  pull edge Window bar from ($x,$y) by $((dir*$(SWIPE_DIST)))px"; settle 3
 }
 
-# ---- 3-finger gestures: the HomeScreen window swap needs 3 pointers, "input swipe" only has 1.
-# Written as a type-B multi-touch sequence straight to the touchscreen (needs root/userdebug).
-ensure_mt3() {
-  MT3_DEV=/data/local/tmp/mt3_${TOUCH_DEV##*/}.sh
-  sh_ "[ -x $MT3_DEV ] && echo ok" | grep -q ok && return 0
-  local tmp="$ROOT/.mt3.sh"
-  cat > "$tmp" <<'MT3'
-#!/system/bin/sh
-# mt3.sh X1 Y1 X2 Y2 STEPS : 3 fingers (120px apart in Y) move from (X1,Y1) to (X2,Y2)
-D=__DEV__
-x1=$1; y1=$2; x2=$3; y2=$4; n=${5:-20}
-ev(){ sendevent $D $1 $2 $3; }
-down(){ ev 3 47 $1; ev 3 57 $2; ev 3 53 $3; ev 3 54 $4; }
-move(){ ev 3 47 $1; ev 3 53 $2; ev 3 54 $3; }
-up(){ ev 3 47 $1; ev 3 57 -1; }
-down 0 101 $x1 $((y1-120)); down 1 102 $x1 $y1; down 2 103 $x1 $((y1+120)); ev 1 330 1; ev 0 0 0
-i=1
-while [ $i -le $n ]; do
-  x=$((x1+(x2-x1)*i/n)); y=$((y1+(y2-y1)*i/n))
-  move 0 $x $((y-120)); move 1 $x $y; move 2 $x $((y+120)); ev 0 0 0
-  i=$((i+1))
-done
-up 0; up 1; up 2; ev 1 330 0; ev 0 0 0
-MT3
-  sed -i.bak "s#__DEV__#$TOUCH_DEV#" "$tmp"; rm -f "$tmp.bak"
-  "${ADB[@]}" push "$tmp" "$MT3_DEV" >/dev/null 2>&1; sh_ chmod 755 "$MT3_DEV"; rm -f "$tmp"
-  sh_ "[ -x $MT3_DEV ] && echo ok" | grep -q ok
+# ---- 3-finger gestures: the HomeScreen window swap / close needs 3 pointers, "input swipe" only has 1.
+# Written as a type-B multi-touch sequence straight to the touchscreen (needs root/userdebug). One "sendevent" per event
+# costs a process each (~270 for a swipe: several seconds, the fingers crawl), so the frames are prebuilt here as binary
+# input_event records (one file per frame: fingers down, N moves, fingers up) and replayed with "cat", MT3_FRAME seconds
+# apart. They are kept on the device per gesture shape: a gesture made before is replayed without building or pushing.
+MT3_FRAME=0.02
+mt3_frames() {   # <dir> <x1> <y1> <x2> <y2> <steps> <h|v>: write the frames (h = fingers side by side, v = one above another)
+  "$PY" -I - "$@" <<'PYEOF'
+import os, struct, sys
+d = sys.argv[1]; x1, y1, x2, y2, n = (int(v) for v in sys.argv[2:7])
+off = [(-80, 0), (0, 0), (80, 0)] if sys.argv[7] == "h" else [(0, -120), (0, 0), (0, 120)]
+ev = lambda t, c, v: struct.pack('<qqHHi', 0, 0, t, c, v)
+def frame(i, x, y, first=False):
+    b = b''
+    for s, (ox, oy) in enumerate(off):
+        b += ev(3, 47, s) + (ev(3, 57, 900 + s) if first else b'') + ev(3, 53, x + ox) + ev(3, 54, y + oy)
+    b += (ev(1, 330, 1) if first else b'') + ev(0, 0, 0)
+    open('%s/f%03d.bin' % (d, i), 'wb').write(b)
+os.makedirs(d, exist_ok=True)
+frame(0, x1, y1, True)
+for i in range(1, n + 1):
+    frame(i, x1 + (x2 - x1) * i // n, y1 + (y2 - y1) * i // n)
+open('%s/f%03d.bin' % (d, n + 1), 'wb').write(b''.join(ev(3, 47, s) + ev(3, 57, -1) for s in range(3)) + ev(1, 330, 0) + ev(0, 0, 0))
+open('%s/ok' % d, 'w').write('')
+PYEOF
+}
+mt3_gesture() {   # <x1> <y1> <x2> <y2> <steps> <h|v>: 3 fingers move from (x1,y1) to (x2,y2)
+  local key; key=$(IFS=_; echo "$*"); local dev="/data/local/tmp/mt3/$key" tmp="$ROOT/.mt3/$key"
+  local play="[ -f $dev/ok ] || { echo MISSING; exit 0; }; for f in $dev/f*.bin; do cat \$f > $TOUCH_DEV; sleep $MT3_FRAME; done"
+  sh_ "$play" | grep -q MISSING || return 0
+  rm -rf "$tmp"; mt3_frames "$tmp" "$@" || return 1
+  sh_ "mkdir -p /data/local/tmp/mt3; rm -rf $dev"; "${ADB[@]}" push "$tmp" "$dev" >/dev/null 2>&1; rm -rf "$tmp"; rmdir "$ROOT/.mt3" 2>/dev/null
+  sh_ "$play" | grep -q MISSING && return 1
+  return 0
 }
 # 3 fingers on <pkg>'s window, swipe physically left|right
 swipe3() {
   local pkg="$1" dir="$2" f l r x y dx
-  ensure_mt3 || { log "  $(msg gestures.no_mt3)"; return 1; }
   f=$(frame "$pkg"); [ -z "$f" ] && { log "  $(msg gestures.cannot_swipe3 app "$pkg")"; return 1; }
   read -r l _ r _ <<<"$f"; x=$(((l+r)/2)); y=$(((S2_T+S2_B)/2)); dx=$(( DENS * 900 / 160 )); [ "$dir" = left ] && dx=$((-dx))
   [ $((x+dx)) -lt 0 ] && dx=$((-x+20)); [ $((x+dx)) -ge "$DISP_W" ] && dx=$((DISP_W-x-20))
-  sh_ "$MT3_DEV" "$x" "$y" $((x+dx)) "$y" 25
+  mt3_gesture "$x" "$y" $((x+dx)) "$y" 20 v || { log "  $(msg gestures.no_mt3)"; return 1; }
   log "  $(msg gestures.swipe3 app "${pkg##*.}" dir "$dir" x "$x" y "$y" dx "$dx")"; settle 3
 }
 
@@ -171,24 +177,10 @@ expect_toast() {
 
 # 3 fingers (x-80, x, x+80) swipe down on <pkg>'s window -> HomeScreen closes it (needs > 50% progress of the swipe)
 swipe3_down() {
-  local pkg="$1" w="${2:-3}" f l r x y1 y2 h tmp="$ROOT/.sdf"
+  local pkg="$1" w="${2:-3}" f l r x y1 y2 h
   f=$(frame "$pkg"); [ -z "$f" ] && { log "  $(msg gestures.cannot_swipe_down app "$pkg")"; return 1; }
   read -r l _ r _ <<<"$f"; x=$(((l+r)/2)); h=$((S2_B-S2_T)); y1=$((S2_T+h*24/100)); y2=$((S2_T+h*92/100))
-  rm -rf "$tmp"; mkdir -p "$tmp"
-  "$PY" -I - "$x" "$y1" "$y2" "$tmp" <<'PYEOF' || return 1
-import struct, sys
-x, y1, y2, d = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
-ev = lambda t, c, v: struct.pack('<qqHHi', 0, 0, t, c, v)
-dx = (-80, 0, 80); n = 16
-def w(i, b): open('%s/f%02d.bin' % (d, i), 'wb').write(b)
-w(0, b''.join(ev(3,47,s)+ev(3,57,900+s)+ev(3,53,x+o)+ev(3,54,y1) for s, o in enumerate(dx)) + ev(1,330,1) + ev(0,0,0))
-for i in range(1, n+1):
-    y = y1 + (y2-y1)*i//n
-    w(i, b''.join(ev(3,47,s)+ev(3,53,x+o)+ev(3,54,y) for s, o in enumerate(dx)) + ev(0,0,0))
-w(n+1, b''.join(ev(3,47,s)+ev(3,57,-1) for s in range(3)) + ev(1,330,0) + ev(0,0,0))
-PYEOF
-  sh_ rm -rf /data/local/tmp/sdf; "${ADB[@]}" push "$tmp" /data/local/tmp/sdf >/dev/null 2>&1
-  sh_ "for f in /data/local/tmp/sdf/f*.bin; do cat \$f > $TOUCH_DEV; sleep 0.025; done"
+  mt3_gesture "$x" "$y1" "$x" "$y2" 16 h || { log "  $(msg gestures.no_mt3)"; return 1; }
   log "  $(msg gestures.swipe3_down app "${pkg##*.}" x "$x" y1 "$y1" y2 "$y2")"; settle "$w"
 }
 

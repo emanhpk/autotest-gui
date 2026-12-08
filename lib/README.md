@@ -42,6 +42,9 @@ Most of a run is waiting for the device, so the driver layer waits as little as 
   methods in parallel, together with the screenshot) and reuse that copy until `hs_drop`. Only take a snapshot where
   nothing acts on the device before `hs_drop`.
 - "Vehicle first boots" polls until HomeScreen has its apps back instead of a fixed 10 s.
+- 3-finger swipes (swap, close) are prebuilt binary touch frames replayed with `cat` every `MT3_FRAME` (0.02 s),
+  not one `sendevent` process per event (~270 for a swipe, several seconds). The frames of a gesture are kept on the
+  device in `/data/local/tmp/mt3/<x1_y1_x2_y2_steps_layout>`: a gesture made before is replayed without a push.
 
 Tests that need no device: `tests/script-tests.sh` (syntax, loader, `--events` JSON, applicability rules, waiting
 and HomeScreen reads with a fake `adb`).

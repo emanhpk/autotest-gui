@@ -260,5 +260,32 @@ eq "camera: stream error then hidden" "$(camerr "$(printf '%s\n' "$CL" "$CE" "$C
 eq "camera: error of an earlier launch is not reused" "$(camerr "$(printf '%s\n' "$CL" "$CE" "$CH" "$CL")")" ""
 eq "camera: error but not hidden" "$(camerr "$(printf '%s\n' "$CL" "$CE")")" ""
 
+# ---- 3-finger gestures (lib/gestures.sh): prebuilt frames, pushed once per gesture shape, replayed with cat
+mt3_env() {   # <body>: lib/gestures.sh with a fake device under $TMP/dev (/data/local/tmp) and touchscreen $TMP/touch
+  rm -rf "$TMP/dev" "$TMP/touch" "$TMP/mt3.calls" "$TMP/gr"; mkdir -p "$TMP/dev" "$TMP/gr"
+  bash -c '
+    T=$1; ROOT=$T/gr; PY=$3; TOUCH_DEV=/dev/input/event9; . "$2/lib/core.sh"; . "$2/lib/gestures.sh"
+    map() { local c="$*"; c=${c//\/data\/local\/tmp/$T/dev}; echo "${c//> \/dev\/input\/event9/>> $T/touch}"; }   # a device node is not truncated by ">"
+    sh_() { echo "sh $*" >> "$T/mt3.calls"; bash -c "$(map "$*")"; }
+    fake_adb() { echo "adb $*" >> "$T/mt3.calls"; [ "$1" = push ] && cp -R "$2" "$(map "$3")"; }
+    ADB=(fake_adb); MT3_FRAME=0
+    eval "$4"' _ "$TMP" "$ROOT" "$PY" "$1"
+}
+mt3_env 'mt3_gesture 500 300 500 900 16 h && mt3_gesture 500 300 500 900 16 h'
+eq "3 fingers: frames pushed once, replayed twice" "$(grep -c '^adb push' "$TMP/mt3.calls") $(wc -c < "$TMP/touch" | tr -d ' ')" "1 8736"
+got=$("$PY" -I -c '
+import struct, sys
+b = open(sys.argv[1], "rb").read()[:14*24]
+ev = [struct.unpack("<qqHHi", b[i:i+24])[2:] for i in range(0, len(b), 24)]
+print(" ".join(str(v) for t, c, v in ev if c in (53, 54)), ev[-2], ev[-1])' "$TMP/touch")
+eq "3 fingers: down frame side by side" "$got" "420 300 500 300 580 300 (1, 330, 1) (0, 0, 0)"
+mt3_env 'mt3_gesture 500 600 1400 600 20 v'
+eq "3 fingers: swipe fingers one above another" "$("$PY" -I -c '
+import struct, sys
+b = open(sys.argv[1], "rb").read()
+ev = [struct.unpack("<qqHHi", b[i:i+24])[2:] for i in range(0, len(b), 24)]
+pos = [v for t, c, v in ev if c in (53, 54)]
+print(pos[:6], pos[-6:], len(b) // 24)' "$TMP/touch")" "[500, 480, 500, 600, 500, 720] [1400, 480, 1400, 600, 1400, 720] 222"
+
 echo "# $((N-FAILS))/$N passed"
 [ "$FAILS" = 0 ]
