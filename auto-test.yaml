@@ -1197,15 +1197,16 @@ test_cases:
         checks:
           - 'expect_layout Step9 "$MAP_PKG" 2 "$m" 1'
 
-  # 1.0.47 (LHD) Case 4: Map 2 + last media (Radio) 1. Launch Vehicle Setting, Call, Gleo; swipe down Gleo, Call, Vehicle Setting, Radio
+  # 1.0.47 (LHD) Case 4: Map 2 + last media (Radio) 1. Launch Vehicle Setting, Guide, Gleo; swipe down Gleo, Guide, Vehicle Setting, Radio
+  # (the Guide replaces Call: on CW the Phone app opens a popup that blocks the 3-finger swipe down)
   - id: TC_W_1.0.47
     arg: W_1.0.47
     platform: W
     drive: LHD
-    requires: [lapp, ax2, call, gleo, app1]
+    requires: [lapp, ax2, guide_pkg, gleo, app1]
     needs: [touch]
     setup:
-      - 'local r="${AX2%%/*}" l="${LAPP%%/*}" cl="${CALL%%/*}" g="${GLEO%%/*}" m="${APP1%%/*}"'
+      - 'local r="${AX2%%/*}" l="${LAPP%%/*}" gd="$GUIDE_PKG" g="${GLEO%%/*}" m="${APP1%%/*}"'
     steps:
       - action: 'Step 0: Vehicle first boots, last media = Radio'
         run:
@@ -1218,11 +1219,11 @@ test_cases:
           - 'launch "$LAPP"'
         checks:
           - 'expect_layout Step1 "$MAP_PKG" 1 "$l" 2'
-      - action: 'Step 2: Launch Call ($cl)'
+      - action: 'Step 2: Launch Guide ($gd)'
         run:
-          - 'launch "$CALL"'
+          - 'launch "$GUIDE_PKG"'
         checks:
-          - 'expect_layout Step2 "$MAP_PKG" 2 "$cl" 1'
+          - 'expect_layout Step2 "$MAP_PKG" 2 "$gd" 1'
       - action: 'Step 3: Launch Gleo ($g)'
         run:
           - 'launch "$GLEO"'
@@ -1232,10 +1233,10 @@ test_cases:
         run:
           - 'swipe3_down "$g"'
         checks:
-          - 'expect_layout Step4 "$MAP_PKG" 2 "$cl" 1'
-      - action: 'Step 5: 3 fingers swipe down Call'
+          - 'expect_layout Step4 "$MAP_PKG" 2 "$gd" 1'
+      - action: 'Step 5: 3 fingers swipe down Guide'
         run:
-          - 'swipe3_down "$cl"'
+          - 'swipe3_down "$gd"'
         checks:
           - 'expect_layout Step5 "$MAP_PKG" 1 "$l" 2'
       - action: 'Step 6: 3 fingers swipe down Vehicle Setting'
