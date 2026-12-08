@@ -106,7 +106,8 @@ eq "first boot start" "$( . "$GEN"; tc_meta SL_1.0.1 start)" first_boot
 eq "camera TC allowed with the camera on" "$( . "$GEN"; tc_meta SL_1.0.38 allows_camera)" true
 
 # ---- texts (lib/strings/*.strings, msg in lib/core.sh)
-got=$("$PY" - "$ROOT" <<'PYEOF'
+# (written to a file first: bash 3.2 misparses a here-document inside $(...))
+cat > "$TMP/strings_check.py" <<'PYEOF'
 import os, re, sys
 root = sys.argv[1]
 def parse(code):
@@ -134,7 +135,7 @@ used = set(re.findall(r"\bmsg ([a-z_]+\.[a-z0-9_.]+)", code)) | set(re.findall(r
 for k in sorted(used - set(vi)): print(f"{k}: used but not in the strings files")
 for k in sorted(set(vi) - used): print(f"{k}: in the strings files but never used")
 PYEOF
-)
+got=$("$PY" "$TMP/strings_check.py" "$ROOT")
 eq "strings files: same keys and placeholders, every key used" "$got" ""
 got=$( . "$ROOT/lib/core.sh"; printf '%s\n' 'a.b = x {v} \sy\\n\n z\s' '# c' 'k.q=1' > "$TMP/t.strings"; load_strings "$TMP/t.strings"
   msg a.b v '& \ "$x" {v}'; echo "|$(msg k.q)|$(msg no.such)|" )
