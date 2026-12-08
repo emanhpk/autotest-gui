@@ -87,6 +87,7 @@ helpers.cannot_tap_wbar = không tap được Window bar: Map/{app} không hiể
 helpers.tap_wbar = tap Window bar tại ({x},{y})
 helpers.first_boot_reused = first boot: vừa thực hiện khi reset, dùng lại ({tasks})
 helpers.camera_not_shown = Camera không lên màn hình (máy không bật được Camera)
+helpers.camera_no_video = Camera tự tắt ngay sau khi mở: không có tín hiệu video camera ({err}) - máy test chưa nối camera
 helpers.camera_not_2 = Camera x={l}..{r} (rộng {w}px), mong đợi 2-Cell
 helpers.camera_not_3 = Camera x={l}..{r} (rộng {w}px), mong đợi phủ vùng S2 {sl}..{sr} (3-Cell)
 helpers.camera_on = Camera đang bật -> đóng Camera trước khi chạy TC

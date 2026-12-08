@@ -216,5 +216,29 @@ eq "settle: never longer than max" "$(settle_reads "1 2 3 4 5 6 7 8 9" "1 0")" 4
 eq "settle 0 returns at once" "$(settle_reads "5" "0")" 0
 eq "--fixed-waits does not read the screen" "$(FIXED_WAITS=1 settle_reads "5" "0.7 0")" 0
 
+# ---- Window bar bounds from the HomeScreen log (lib/tc_helpers.sh), both tag forms
+wbar() {   # <logcat line>: what wbar_bounds prints on a 2560px screen with S2 = 840..2560
+  bash -c '
+    S2_L=840; S2_R=2560; S2_T=95; S2_B=1280; DISP_W=2560; LINE=$2; . "$1/lib/tc_helpers.sh"
+    sleep() { :; }
+    sh_() { case "$*" in "logcat -d") printf "%s\n" "x D HomeScreen: other" "$LINE" ;; esac; }
+    wbar_bounds' _ "$ROOT" "$1"
+}
+WB="WindowBar bounds : Rect(835, 0 - 905, 1185) - extra left: 0 - expansion bounds : Rect(835, 374 - 905, 810)"
+eq "wbar: [::getEventBounds] tag (Connect S 14)" "$(wbar "11-14 10:28:47.563 1 1 D HomeScreen: [HS_2][CS14][::getEventBounds] $WB")" "1675 1745"
+eq "wbar: [WindowBar::getEventBounds] tag" "$(wbar "11-14 10:28:47.563 1 1 D HomeScreen: [HS_2][X][WindowBar::getEventBounds] $WB")" "1675 1745"
+eq "wbar: no log line = no Window bar" "$(wbar "x D HomeScreen: nothing")" ""
+
+# ---- why the Camera did not show (lib/tc_helpers.sh), from ExtCamera log lines of a Connect S 14 bench unit
+camerr() {   # <log lines>: what camera_stream_error prints
+  bash -c 'LINES=$2; . "$1/lib/tc_helpers.sh"; sh_() { [ "$*" = "logcat -d" ] && printf "%s\n" "$LINES"; }; camera_stream_error' _ "$ROOT" "$1"
+}
+CL='I EXT_CAMERA_261114: ViewStateRepositoryImpl(33)[invokeSuspend] :: launchCamera ===> LaunchCameraEvent(launchType=1, openSettings=false)'
+CE='I EXT_CAMERA_261114: CameraManagerRepositoryImpl(99)[onRVMStreamErrorReceived] :: onRVMStreamErrorReceived() incoming: PACKET_LOSS, pending: MAX, current: MAX'
+CH='I EXT_CAMERA_261114: CameraManagerRepositoryImpl(4)[onHideCameraWindow] :: onHideCameraWindow'
+eq "camera: stream error then hidden" "$(camerr "$(printf '%s\n' "$CL" "$CE" "$CH")")" "PACKET_LOSS"
+eq "camera: error of an earlier launch is not reused" "$(camerr "$(printf '%s\n' "$CL" "$CE" "$CH" "$CL")")" ""
+eq "camera: error but not hidden" "$(camerr "$(printf '%s\n' "$CL" "$CE")")" ""
+
 echo "# $((N-FAILS))/$N passed"
 [ "$FAILS" = 0 ]

@@ -4,7 +4,8 @@
 
 ########## Connect S/L: Window bar helpers ##########
 # The Window bar touch area is logged by HomeScreen on every touch ("WindowBar bounds : Rect(l, 0 - r, h)", x relative to
-# the app area S2). A neutral tap OUTSIDE the app area (S1 strip left or right of S2) triggers that log; no log line =
+# the app area S2; the tag before it differs between builds: "[WindowBar::getEventBounds]" or "[::getEventBounds]",
+# so only the message is matched). A neutral tap OUTSIDE the app area (S1 strip left or right of S2) triggers that log; no log line =
 # no Window bar on screen. The tap must never land inside S2: there it would hit an app, or the Window bar itself (= swap).
 # Prints "<left> <right>" in SCREEN coordinates, nothing when there is no Window bar, "?" when it cannot be measured.
 wbar_tap_x() {   # x of a free strip outside S2, empty when S2 spans the whole width
@@ -16,7 +17,7 @@ wbar_bounds() {
   [ -z "$x" ] && { echo "?"; return; }
   sh_ logcat -c
   sh_ input tap "$x" $((S2_T+(S2_B-S2_T)*2/3)) >/dev/null 2>&1; sleep 1
-  sh_ logcat -d | grep 'WindowBar::getEventBounds' | tail -1 | sed -E 's/.*WindowBar bounds : Rect\(([-0-9]+), [-0-9]+ - ([-0-9]+),.*/\1 \2/' | grep -E '^-?[0-9]+ -?[0-9]+$' | awk -v o="$S2_L" '{print $1+o, $2+o}'
+  sh_ logcat -d | grep 'WindowBar bounds : Rect(' | tail -1 | sed -E 's/.*WindowBar bounds : Rect\(([-0-9]+), [-0-9]+ - ([-0-9]+),.*/\1 \2/' | grep -E '^-?[0-9]+ -?[0-9]+$' | awk -v o="$S2_L" '{print $1+o, $2+o}'
 }
 # expect_wbar <step> none | middle | edge <left|right>   (middle = between two 1-Cell apps; edge = on the side of a 2-Cell app)
 expect_wbar() {
@@ -118,6 +119,16 @@ camera_overlay_frame() {   # "l t r b" of the on-screen CameraLayout layer, empt
       if (a[3] > a[1] && a[1] >= 0 && a[3] <= dw) { print a[1], a[2], a[3], a[4]; exit }
     }'
 }
+# Why the Camera app shut itself after the last launch, from its own log (Connect S/L ExtCamera, tag EXT_CAMERA_<version>):
+# it starts the EVS stream, the camera side reports a stream error (no video, e.g. no camera wired to a bench unit) and
+# the camera window is hidden again within a second. Prints the error ("PACKET_LOSS", ...), nothing when none was logged.
+camera_stream_error() {
+  sh_ logcat -d 2>/dev/null | grep 'EXT_CAMERA' | awk '
+    /launchCamera ===>/ { err = ""; hid = 0 }
+    /onRVMStreamErrorReceived\(\) incoming:/ { s = $0; sub(/.*incoming: /, "", s); sub(/,.*/, "", s); if (s != "MAX") err = s }
+    /onHideCameraWindow/ { hid = 1 }
+    END { if (err != "" && hid) print err }'
+}
 # Camera has to cover the whole app area (3-Cell). If it never shows (e.g. the camera cannot be turned on on this device)
 # the step is BLOCKED, not FAIL.
 expect_camera_3cell() {
@@ -125,7 +136,12 @@ expect_camera_3cell() {
   [ -n "${CAM:-}" ] && c="${CAM%%/*}"
   for i in 1 2 3; do f=$(frame "$c"); [ -z "$f" ] && f=$(camera_overlay_frame); [ -n "$f" ] && break; sleep 1.5; done
   shot "$step"
-  if [ -z "$f" ]; then record "$step" BLOCKED "$(msg helpers.camera_not_shown)"; return 1; fi
+  if [ -z "$f" ]; then
+    local err; err=$(camera_stream_error)
+    if [ -n "$err" ]; then record "$step" BLOCKED "$(msg helpers.camera_no_video err "$err")"
+    else record "$step" BLOCKED "$(msg helpers.camera_not_shown)"; fi
+    return 1
+  fi
   read -r l _ r _ <<<"$f"; cw=$((r-l))
   if [ "$want" = 2 ]; then
     if [ "$(cells "$cw")" = 2 ]; then record "$step" PASS "Camera 2-Cell (x=$l..$r)"; else record "$step" FAIL "$(msg helpers.camera_not_2 l "$l" r "$r" w "$cw")"; fi
