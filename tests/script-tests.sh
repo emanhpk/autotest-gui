@@ -6,11 +6,20 @@
 set -u
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 PY=python3; command -v python3 >/dev/null 2>&1 || PY=python
-TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
-FAILS=0; N=0
-ok()   { N=$((N+1)); echo "ok   $1"; }
+TMP=$(mktemp -d)
+FAILS=0; N=0; LAST="(none)"
+on_exit() {   # on GitHub Actions: a run that stops before the summary says where, as an annotation
+  local rc=$?
+  if [ "${GITHUB_ACTIONS:-}" = true ] && [ $rc != 0 ] && [ "$FAILS" = 0 ]; then
+    echo "::error title=script tests stopped::exit $rc after test $N ($LAST): $(tail -5 "$TMP/stderr" 2>/dev/null | tr '\n' ' ' | cut -c1-400)"
+  fi
+  rm -rf "$TMP"
+}
+trap on_exit EXIT
+[ "${GITHUB_ACTIONS:-}" = true ] && exec 2> >(tee "$TMP/stderr" >&2)
+ok()   { N=$((N+1)); LAST=$1; echo "ok   $1"; }
 fail() {
-  N=$((N+1)); FAILS=$((FAILS+1)); echo "FAIL $1${2:+: $2}"
+  N=$((N+1)); FAILS=$((FAILS+1)); LAST=$1; echo "FAIL $1${2:+: $2}"
   # on GitHub Actions also as an annotation: readable on the run page (and its API) without the full log
   [ "${GITHUB_ACTIONS:-}" = true ] && echo "::error title=script test::$1${2:+: $(printf '%s' "$2" | tr '\n' ' ' | cut -c1-300)}"
   return 0
