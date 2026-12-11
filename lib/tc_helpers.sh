@@ -60,9 +60,13 @@ swipe_bar_phys() {   # left|right <other pkg>
 other_pkg() { task_positions | awk -v p="$MAP_PKG" '$1 != p { print $1; exit }'; }
 
 tap_window_bar() {   # <other pkg>: tap in the gap between Map and the other app
-  local m g ml mr gl gr x y
-  m=$(frame "$MAP_PKG"); g=$(frame "$1")
-  { [ -z "$m" ] || [ -z "$g" ]; } && { log "  $(msg helpers.cannot_tap_wbar app "$1")"; return 1; }
+  local m g ml mr gl gr x y i
+  # right after an action the layers can be missing for a moment: read them again (3 tries, 1 s apart)
+  for i in 1 2 3; do
+    m=$(frame "$MAP_PKG"); g=$(frame "$1")
+    [ -n "$m" ] && [ -n "$g" ] && break; sleep 1
+  done
+  { [ -z "$m" ] || [ -z "$g" ]; } && { log "  $(msg helpers.cannot_tap_wbar app "$1") (tasks: $(task_positions | tr '\n' ' '))"; return 1; }
   read -r ml _ mr _ <<<"$m"; read -r gl _ gr _ <<<"$g"
   if [ "$mr" -le "$gl" ]; then x=$(((mr+gl)/2)); else x=$(((gr+ml)/2)); fi
   y=$(((S2_T+S2_B)/2)); sh_ input tap "$x" "$y"
@@ -180,17 +184,19 @@ sl_swap3() { swipe3 "$1" "$(sl_toward "$1")"; }
 vdc_enter() { tap_node '^Enter$' vdc_enter || { record "$1" FAIL "$(msg helpers.no_vdc_button button Enter)"; return 1; }; settle 2; }
 vdc_exit()  { tap_node '^Exit$' vdc_exit || { record "$1" FAIL "$(msg helpers.no_vdc_button button Exit)"; return 1; }; settle 2; }
 
-# Tap the Window bar wherever it is (between two apps, or at the edge of a 3-Cell Map). Its position comes from
-# HomeScreen's log (wbar_bounds); when it cannot be measured, the gap between Map and <other pkg> is tapped.
+# Tap the Window bar wherever it is. With <other pkg> on screen it sits in the gap between Map and that app: tap
+# there (tap_window_bar). Only when there is no such gap (Map 3-Cell, the other app hidden) its position is taken
+# from HomeScreen's log (wbar_bounds), which needs a neutral tap outside the app area and a log line - less reliable.
 tap_wbar() {   # [<other pkg>]
   local b l r x y
+  if [ -n "${1:-}" ] && [ -n "$(frame "$1")" ]; then tap_window_bar "$1"; return; fi
   b=$(wbar_bounds)
   if [ -n "$b" ] && [ "$b" != "?" ]; then
     read -r l r <<<"$b"; x=$(((l+r)/2)); y=$(((S2_T+S2_B)/2)); sh_ input tap "$x" "$y"
     log "  $(msg helpers.tap_wbar x "$x" y "$y")"; settle 3; return 0
   fi
   [ -n "${1:-}" ] && { tap_window_bar "$1"; return; }
-  log "  $(msg helpers.no_wbar_tap)"; return 1
+  log "  $(msg helpers.no_wbar_tap) (tasks: $(task_positions | tr '\n' ' '))"; return 1
 }
 
 # CW: Map 2-Cell + <other> 1-Cell -> drag the Window bar toward <other> until Map fills the 3 cells (at most twice)

@@ -296,5 +296,14 @@ got=$( LOG=/dev/null STOP_FILE="" PAUSE_FILE="" EVENTS=0 TOL=20; . "$ROOT/lib/co
   tc )
 eq "checks keep the TC's variables" "$got" "app.one app.two app.three x"
 
+# ---- tap_wbar: with the other app on screen it taps the gap between Map and that app, no neutral tap / log read
+got=$( LOG=/dev/null STOP_FILE="" PAUSE_FILE="" EVENTS=0 FIXED_WAITS=1 MAP_PKG=map S2_L=140 S2_R=2630 S2_T=0 S2_B=850 DISP_W=3840
+  . "$ROOT/lib/core.sh"; . "$ROOT/lib/device.sh"; . "$ROOT/lib/tc_helpers.sh"
+  msg() { echo "$1"; }; settle() { :; }; task_positions() { :; }
+  frame() { case "$1" in map) echo "160 20 1800 830" ;; guide) echo "1830 20 2630 830" ;; esac; }
+  sh_() { echo "$*"; }
+  tap_wbar guide | grep "^input" )
+eq "tap_wbar taps the gap between Map and the other app" "$got" "input tap 1815 425"
+
 echo "# $((N-FAILS))/$N passed"
 [ "$FAILS" = 0 ]
