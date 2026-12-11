@@ -88,7 +88,7 @@ _expect_same_layout() {
   IFS='|' read -ra items <<<"$saved"
   # nothing saved: the step that was to measure the layout did not get to it
   [ -z "${saved//|/}" ] && why+=("$(msg checks.no_saved_layout)")
-  for e in "${items[@]}"; do
+  for e in ${items[@]+"${items[@]}"}; do   # (bash 3.2: an empty array is "unbound" under set -u)
     [ -z "$e" ] && continue
     local pk=${e%%=*} before=${e#*=} now; now=$(frame "$pk")
     read -r a1 a2 a3 a4 <<<"$before"; read -r b1 b2 b3 b4 <<<"${now:-x x x x}"
