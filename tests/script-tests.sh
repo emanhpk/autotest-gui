@@ -305,5 +305,40 @@ got=$( LOG=/dev/null STOP_FILE="" PAUSE_FILE="" EVENTS=0 FIXED_WAITS=1 MAP_PKG=m
   tap_wbar guide | grep "^input" )
 eq "tap_wbar taps the gap between Map and the other app" "$got" "input tap 1815 425"
 
+# ---- tap_wbar with only Map on screen (Map 3-Cell): the bar is in the gap between the app area edge and Map; nothing is
+# tapped outside the app area (on CW that strip opened another app)
+got=$( LOG=/dev/null STOP_FILE="" PAUSE_FILE="" EVENTS=0 FIXED_WAITS=1 MAP_PKG=map S2_L=140 S2_R=2630 S2_T=0 S2_B=850 DISP_W=3840
+  . "$ROOT/lib/core.sh"; . "$ROOT/lib/device.sh"; . "$ROOT/lib/tc_helpers.sh"
+  msg() { echo "$1"; }; settle() { :; }; task_positions() { :; }
+  frame() { if [ "$1" = map ]; then echo "190 20 2630 830"; fi; }
+  sh_() { echo "$*"; }
+  tap_wbar media | grep -E "^(input|logcat)" | tr '\n' ' ' )
+eq "tap_wbar taps the edge Window bar of a 3-Cell Map" "$got" "input tap 165 425 "
+
+# ---- launch: when the webOS service refuses (display not in extend mode) the reason is in the run log
+got=$( LOG=/dev/null STOP_FILE="" PAUSE_FILE="" EVENTS=0 FIXED_WAITS=1 USER_ID=10 WEBOS=com.lge.webos/.Main
+  . "$ROOT/lib/core.sh"; . "$ROOT/lib/device.sh"
+  msg() { echo "$1 $3"; }; settle() { :; }; log() { echo "$*"; }
+  sh_() { if [ "$1 $2" = "logcat -d" ]; then echo "W wosp: launchWebosProjection() blocked: display is in Standard Mode"; elif [ "$1" = am ]; then echo "Status: ok"; fi; }
+  launch com.lge.webos/.Main; launch com.other/.Main )
+eq "launch logs why webOS refused to open" "$got" "  device.webos_blocked display is in Standard Mode"
+got=$( LOG=/dev/null STOP_FILE="" PAUSE_FILE="" EVENTS=0 FIXED_WAITS=1 USER_ID=10 WEBOS=com.lge.webos/.Main
+  . "$ROOT/lib/core.sh"; . "$ROOT/lib/device.sh"
+  msg() { echo "$1"; }; settle() { :; }; log() { :; }
+  sh_() { if [ "$1" = am ]; then echo "Status: ok"; fi; }
+  launch com.lge.webos/.Main && echo ok )
+eq "launch succeeds when webOS opens" "$got" "ok"
+
+# ---- a variable set in checks is declared empty up front: a later step can read it when that step's run failed
+got=$(python3 -I "$ROOT/lib/tc_loader.py" "$ROOT/auto-test.yaml" en | grep -A1 '^tc_W_1_0_94()' | tail -1)
+eq "loader declares the variables set in checks" "$got" '  local __yt_n sw=""'
+
+# ---- expect_same_layout with nothing saved fails instead of passing on an empty list
+got=$( LOG=/dev/null STOP_FILE="" PAUSE_FILE="" EVENTS=0 TOL=20; . "$ROOT/lib/core.sh"; . "$ROOT/lib/checks.sh"
+  shot_and_snap() { :; }; fullscreen_status() { echo NONE; }; hs_drop() { :; }; msg() { echo "$1"; }
+  record() { echo "$2 $3"; }
+  expect_same_layout Step10 "" )
+eq "expect_same_layout fails without a saved layout" "$got" "FAIL checks.no_saved_layout"
+
 echo "# $((N-FAILS))/$N passed"
 [ "$FAILS" = 0 ]

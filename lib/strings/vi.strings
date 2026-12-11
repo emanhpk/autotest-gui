@@ -21,6 +21,7 @@ checks.bad_gap = khe Window bar bất thường: {gap}px
 checks.driver_side = {drive}: {app} phía tài xế
 checks.before_after = {app} trước: {before}, sau: {after}
 checks.same_layout = Thoát full screen, các app về đúng vị trí như trước khi vào full screen
+checks.no_saved_layout = không có layout để so sánh: bước lưu layout đã không chạy
 checks.guide_not_shown = Guide không hiển thị
 checks.fullscreen_expected = HomeScreen báo fullscreen={fs}, mong đợi {want}
 checks.guide_not_s2 = Guide x={gl}..{gr} y={gt}..{gb} không khớp vùng S2 x={l}..{r} y={t}..{b} (thiếu so với S2: trái {dl}px, phải {dr}px, trên {dt}px, dưới {db}px)
@@ -75,6 +76,9 @@ results.action_failed = thao tác không thực hiện được: {cmd}
 # ---- state.sh: reset
 state.map_wrong_side = Map đang ở sai phía tài xế -> swap lại
 state.cannot_set_up_sl = không dựng được trạng thái App 1 1-Cell + Map 1-Cell (tasks: {tasks})
+state.monitor_up = nâng màn hình (extend mode): display {w}x{h}, vùng app S2 x {l}..{r} y {t}..{b}
+state.monitor_webos = HomeScreen tự mở webOS (full screen {fs}): mở Map để về layout cũ
+state.monitor_down = hạ màn hình (standard mode): display {w}x{h}, vùng app S2 x {l}..{r} y {t}..{b}
 
 # ---- tc_helpers.sh: Window bar, camera, first boot
 helpers.wbar_unmeasurable = không đo được Window bar: vùng app S2 ({l}..{r}) phủ hết chiều ngang {w}px, không có chỗ chạm an toàn ngoài app
@@ -91,6 +95,8 @@ helpers.cannot_tap_wbar = không tap được Window bar: Map/{app} không hiể
 helpers.tap_wbar = tap Window bar tại ({x},{y})
 helpers.no_vdc_button = không thấy nút "{button}" của app test VDC
 helpers.no_wbar_tap = không tap được Window bar: không đo được vị trí của nó
+device.launch_failed = mở {comp} không thành công: {out}
+device.webos_blocked = webOS từ chối mở: {why} - webOS cần màn hình ở extend mode
 helpers.first_boot_reused = first boot: vừa thực hiện khi reset, dùng lại ({tasks})
 helpers.camera_not_shown = Camera không lên màn hình (máy không bật được Camera)
 helpers.camera_no_video = Camera tự tắt ngay sau khi mở: không có tín hiệu video camera ({err}) - máy test chưa nối camera

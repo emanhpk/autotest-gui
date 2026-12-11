@@ -21,6 +21,7 @@ checks.bad_gap = unexpected Window bar gap: {gap}px
 checks.driver_side = {drive}: {app} on the driver side
 checks.before_after = {app} before: {before}, after: {after}
 checks.same_layout = Left full screen, the apps are back where they were before full screen
+checks.no_saved_layout = no layout to compare with: the step that saves it did not run
 checks.guide_not_shown = Guide is not shown
 checks.fullscreen_expected = HomeScreen reports fullscreen={fs}, expected {want}
 checks.guide_not_s2 = Guide x={gl}..{gr} y={gt}..{gb} does not match the app area S2 x={l}..{r} y={t}..{b} (missing compared with S2: left {dl}px, right {dr}px, top {dt}px, bottom {db}px)
@@ -75,6 +76,9 @@ results.action_failed = the action could not be done: {cmd}
 # ---- state.sh: reset
 state.map_wrong_side = Map is on the wrong side -> swapping it back
 state.cannot_set_up_sl = cannot set up App 1 1-Cell + Map 1-Cell (tasks: {tasks})
+state.monitor_up = display up (extend mode): display {w}x{h}, app area S2 x {l}..{r} y {t}..{b}
+state.monitor_webos = HomeScreen opened webOS by itself (full screen {fs}): back to the layout with Map
+state.monitor_down = display down (standard mode): display {w}x{h}, app area S2 x {l}..{r} y {t}..{b}
 
 # ---- tc_helpers.sh: Window bar, camera, first boot
 helpers.wbar_unmeasurable = cannot measure the Window bar: the app area S2 ({l}..{r}) spans the whole {w}px width, no safe place to tap outside the apps
@@ -91,6 +95,8 @@ helpers.cannot_tap_wbar = cannot tap the Window bar: Map/{app} is not shown
 helpers.tap_wbar = tap the Window bar at ({x},{y})
 helpers.no_vdc_button = "{button}" button of the VDC test app not found
 helpers.no_wbar_tap = cannot tap the Window bar: its position cannot be measured
+device.launch_failed = launch {comp} did not start: {out}
+device.webos_blocked = webOS refused to open: {why} - webOS needs the display in extend mode
 helpers.first_boot_reused = first boot: just done by the reset, reused ({tasks})
 helpers.camera_not_shown = the Camera does not show (the device cannot turn the Camera on)
 helpers.camera_no_video = the Camera closed itself right after opening: no camera video ({err}) - no camera is wired to this unit

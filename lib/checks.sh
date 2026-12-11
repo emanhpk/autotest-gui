@@ -86,6 +86,8 @@ _expect_same_layout() {
   shot_and_snap "$step"
   local fs; fs=$(fullscreen_status); { [ "$fs" = NONE ] || [ -z "$fs" ]; } || why+=("$(msg checks.still_fullscreen fs "$fs")")
   IFS='|' read -ra items <<<"$saved"
+  # nothing saved: the step that was to measure the layout did not get to it
+  [ -z "${saved//|/}" ] && why+=("$(msg checks.no_saved_layout)")
   for e in "${items[@]}"; do
     [ -z "$e" ] && continue
     local pk=${e%%=*} before=${e#*=} now; now=$(frame "$pk")
@@ -105,6 +107,7 @@ _expect_full() {
   shot_and_snap "$step"; g=$(frame "$pkg"); fs=$(fullscreen_status)
   log "  $name on screen: ${g:-<none>}   fullscreen=$fs   S2=$S2_L..$S2_R   display=${DISP_W}x${DISP_H}"
   if [ -z "$g" ]; then
+    log "  resumed: $(sh_ dumpsys activity activities 2>/dev/null | grep -m1 -E 'mResumedActivity|topResumedActivity' | sed 's/^ *//')"
     if [ "$pkg" = "$GUIDE_PKG" ]; then record "$step" FAIL "$(msg checks.guide_not_shown)"; else record "$step" FAIL "$(msg checks.not_shown app "${pkg##*.}")"; fi
     return
   fi

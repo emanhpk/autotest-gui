@@ -17,10 +17,55 @@ precondition() {
   log "  Pre-condition: gear P, $pc, dev mode $devmode$fa"
 }
 
+# The display of CW goes up (extend mode, "2층") and down (standard mode, "1층"). webOS opens only with it up: in
+# standard mode the webOS service refuses ("display is in Standard Mode (1층)") and webOS closes itself. Up, the
+# display is higher (e.g. 3840x1440 instead of 3840x850): its size and the app area S2 are read again.
+MONITOR_UP=0
+monitor_up() {
+  sh_ cmd lge_car_service_powerlight --service lge_car_monitorstate gear p >/dev/null 2>&1
+  sh_ cmd car_service inject-vhal-event 0x21408336 0 1 >/dev/null 2>&1
+  sh_ settings --user 0 put secure request.Monitor.Popup -1
+  sh_ settings --user 0 put secure request.Monitor.Popup 1
+  sleep 0.2; sh_ cmd car_service inject-vhal-event 0x21408335 0 1 >/dev/null 2>&1
+  sleep 0.6; sh_ cmd car_service inject-vhal-event 0x21408ae2 0 2 >/dev/null 2>&1   # going up
+  sleep 3.6; sh_ cmd car_service inject-vhal-event 0x21408ae2 0 1 >/dev/null 2>&1   # up
+  MONITOR_UP=1
+  # once the display is up HomeScreen opens webOS by itself (full screen): back to the layout of before with Map,
+  # as Map HK does, so that the TC starts from its own layout and S2 is not read under webOS
+  local i fs=""; for i in 1 2 3 4 5 6; do sleep 1; fs=$(fullscreen_status); [ -n "$fs" ] && [ "$fs" != NONE ] && break; done
+  if [ -n "$fs" ] && [ "$fs" != NONE ]; then
+    log "  $(msg state.monitor_webos fs "$fs")"
+    launch "$MAP_PKG"
+    for i in 1 2 3 4 5; do fs=$(fullscreen_status); { [ -z "$fs" ] || [ "$fs" = NONE ]; } && break; sleep 1; done
+  fi
+  read_screen
+  log "  $(msg state.monitor_up w "$DISP_W" h "$DISP_H" l "$S2_L" r "$S2_R" t "$S2_T" b "$S2_B")"
+}
+monitor_down() {
+  sh_ cmd lge_car_service_powerlight --service lge_car_monitorstate gear d >/dev/null 2>&1
+  sleep 0.6; sh_ cmd car_service inject-vhal-event 0x21408ae2 0 3 >/dev/null 2>&1   # going down
+  sleep 3.6; sh_ cmd car_service inject-vhal-event 0x21408ae2 0 4 >/dev/null 2>&1   # down
+  sh_ cmd lge_car_service_powerlight --service lge_car_monitorstate gear p >/dev/null 2>&1
+  MONITOR_UP=0; read_screen
+  log "  $(msg state.monitor_down w "$DISP_W" h "$DISP_H" l "$S2_L" r "$S2_R" t "$S2_T" b "$S2_B")"
+}
+# display size and app area S2 again, once they have changed (up to 6 s)
+read_screen() {
+  local i old="${S2_L:-} ${S2_T:-} ${S2_R:-} ${S2_B:-}" now
+  for i in 1 2 3 4 5 6; do
+    sleep 1
+    now=$(frame "$HOME_PKG/$HOME_PKG.HomeActivity")
+    [ -n "$now" ] && [ "$now" != "$old" ] && break
+  done
+  [ -n "$now" ] && read -r S2_L S2_T S2_R S2_B <<<"$now"
+  read -r DISP_W DISP_H <<<"$(sh_ wm size | awk -F': ' '{v=$2} END{print v}' | tr 'x' ' ')"
+}
+
 # Give the vehicle back as it was before the run: no screen recording, gear P, safety mode ON (EV) / stay mode ON
 # (HEV/PHEV), dev mode on with fullscreen_available, the "stay awake" setting of before the run.
 restore_vehicle() {
   sh_ pkill -INT screenrecord >/dev/null 2>&1
+  [ "$MONITOR_UP" = 1 ] && monitor_down
   vhal $P_GEAR 0 0
   case "$EV_TYPE" in HEV|PHEV) vhal $P_STAY 0 1 ;; *) vhal $P_SAFETY 0 1 ;; esac
   dev enable; dev fullscreen_available:available
@@ -35,6 +80,7 @@ leave_fullscreen() {
 # CW: close Guide, Map back to its default 2-Cell on the driver side
 # The HomeScreen state is read once per stage (hs_snap) and read again after anything that changes the screen.
 reset_W() {
+  [ "$MONITOR_UP" = 1 ] && monitor_down   # a webOS TC raised the display
   hs_snap
   leave_fullscreen
   [ "$(task_weight "$MAP_PKG")" = 1 ] && [ -n "$(frame "$GUIDE_PKG")" ] && swipe_window_bar toward_other "$GUIDE_PKG" >/dev/null

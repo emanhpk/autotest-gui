@@ -1284,7 +1284,7 @@ test_cases:
   # apps, Map, Android Auto, a 2nd full screen app and webOS are used, then the same flows spammed ----
   # "FS app" / "A" / "HSG" = HomeScreenGuide ($GUIDE_PKG), "B" = VDC test app ($VDC, its own Enter / Exit buttons),
   # "Map HK" (Map hard key) = launch "$MAP_PKG", "App 1" = $APP1 (media, the default home), "App 2" = $AX2,
-  # "App 3" = $AX1, "Landscape-only app" = $LAPP, "AA" = Android Auto ($AA, need not be connected), webOS = $WEBOS.
+  # "App 3" = $AX1, "Landscape-only app" = $LAPP, "AA" = Android Auto ($AA, need not be connected), webOS = $WEBOS (opens only with the display up: monitor_up).
   # Setups: S1S2 = as TC_W_1.0.5 (precondition 1), S2 = dev mode off (precondition 1 off), safety mode popup = as
   # TC_W_1.0.7 (precondition 0, EV). "Map 2-Cell on the left" of the TC = Map on the driver side (right side on RHD).
   # "Tap Window bar" swaps the two apps (tap_wbar). Spam TCs repeat $SPAM_ROUNDS times (--spam-rounds, default 10).
@@ -2038,6 +2038,7 @@ test_cases:
     needs: [s1s2, dev_mode]
     setup:
       - 'precondition 1'
+      - 'monitor_up'   # webOS opens only with the display up (extend mode)
       - 'local w="${WEBOS%%/*}" a1="${APP1%%/*}" a2="${AX2%%/*}" l="${LAPP%%/*}"'
     steps:
       - action: 'Pre: Map 2-Cell + App 1 1-Cell'
@@ -2100,6 +2101,7 @@ test_cases:
     needs: [s1s2, dev_mode, touch]
     setup:
       - 'precondition 1'
+      - 'monitor_up'   # webOS opens only with the display up (extend mode)
       - 'local w="${WEBOS%%/*}" a1="${APP1%%/*}" a2="${AX2%%/*}" a3="${AX1%%/*}" l="${LAPP%%/*}"'
     steps:
       - action: 'Pre: Map 2-Cell + App 1 1-Cell'
@@ -2161,6 +2163,7 @@ test_cases:
     needs: [s1s2, dev_mode, touch]
     setup:
       - 'precondition 1'
+      - 'monitor_up'   # webOS opens only with the display up (extend mode)
       - 'local w="${WEBOS%%/*}" g="$GUIDE_PKG" a1="${APP1%%/*}" a3="${AX1%%/*}"'
     steps:
       - action: 'Pre: Map 2-Cell + App 1 1-Cell'
@@ -2227,6 +2230,7 @@ test_cases:
     needs: [s1s2, dev_mode]
     setup:
       - 'precondition 1'
+      - 'monitor_up'   # webOS opens only with the display up (extend mode)
       - 'local w="${WEBOS%%/*}" a1="${APP1%%/*}"'
     steps:
       - action: 'Pre: Map 2-Cell + App 1 1-Cell'
@@ -2263,6 +2267,7 @@ test_cases:
     needs: [s1s2, dev_mode]
     setup:
       - 'precondition 1'
+      - 'monitor_up'   # webOS opens only with the display up (extend mode)
       - 'local w="${WEBOS%%/*}" a1="${APP1%%/*}"'
     steps:
       - action: 'Pre: Map 2-Cell + App 1 1-Cell'
@@ -2292,6 +2297,7 @@ test_cases:
     needs: [s1s2, dev_mode]
     setup:
       - 'precondition 1'
+      - 'monitor_up'   # webOS opens only with the display up (extend mode)
       - 'local w="${WEBOS%%/*}" a1="${APP1%%/*}"'
     steps:
       - action: 'Pre: Map 2-Cell + App 1 1-Cell'
@@ -2321,6 +2327,7 @@ test_cases:
     needs: [s1s2, dev_mode, touch]
     setup:
       - 'precondition 1'
+      - 'monitor_up'   # webOS opens only with the display up (extend mode)
       - 'local w="${WEBOS%%/*}" a1="${APP1%%/*}" a2="${AX2%%/*}" a3="${AX1%%/*}" l="${LAPP%%/*}"'
     steps:
       - action: 'Pre: Map 2-Cell + App 1 1-Cell'
@@ -2363,6 +2370,7 @@ test_cases:
     needs: [s1s2, dev_mode, touch]
     setup:
       - 'precondition 1'
+      - 'monitor_up'   # webOS opens only with the display up (extend mode)
       - 'local w="${WEBOS%%/*}" a1="${APP1%%/*}"'
     steps:
       - action: 'Pre: Map 2-Cell + App 1 1-Cell'
@@ -2412,6 +2420,7 @@ test_cases:
     needs: [s1s2, dev_mode]
     setup:
       - 'precondition 1'
+      - 'monitor_up'   # webOS opens only with the display up (extend mode)
       - 'local w="${WEBOS%%/*}" a1="${APP1%%/*}" a2="${AX2%%/*}"'
     steps:
       - action: 'Pre: Map 2-Cell + portrait App 1 1-Cell'
@@ -2478,6 +2487,7 @@ test_cases:
     needs: [s1s2, dev_mode, touch]
     setup:
       - 'precondition 1'
+      - 'monitor_up'   # webOS opens only with the display up (extend mode)
       - 'local w="${WEBOS%%/*}" a1="${APP1%%/*}" a2="${AX2%%/*}" l="${LAPP%%/*}"'
     steps:
       - action: 'Pre: Map 2-Cell + portrait App 1 1-Cell (ratio before the L-only app)'
@@ -2535,6 +2545,7 @@ test_cases:
     needs: [s1s2, dev_mode]
     setup:
       - 'precondition 1'
+      - 'monitor_up'   # webOS opens only with the display up (extend mode)
       - 'local w="${WEBOS%%/*}" a1="${APP1%%/*}" a2="${AX2%%/*}"'
     steps:
       - action: 'Pre: Map 2-Cell + App 1 1-Cell'

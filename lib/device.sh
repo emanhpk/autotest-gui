@@ -115,8 +115,22 @@ requested_orientation() {
 launch() {
   local c="$1"
   case "$c" in */*) ;; *) c=$(sh_ cmd package resolve-activity --brief --user "$USER_ID" -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$c" | tail -1) ;; esac
-  sh_ am start -W --user "$USER_ID" -n "$c" 2>&1 | grep -E '^(Status|Error)' | sed "s#^#  launch $c: #" >> "$LOG"
+  # webOS asks its service whether it may open and closes itself at once when the answer is no (toast "Media Home
+  # has stopped"), e.g. "display is in Standard Mode (1층)": webOS needs the display in extend mode
+  local webos=""; [ -n "${WEBOS:-}" ] && [ "${c%%/*}" = "${WEBOS%%/*}" ] && { webos=1; sh_ logcat -c >/dev/null 2>&1; }
+  local out; out=$(sh_ am start -W --user "$USER_ID" -n "$c" 2>&1 | grep -E '^(Status|Error|Warning|java\.lang\.[A-Za-z]*Exception)' | cut -c1-300)
+  [ -n "$out" ] && echo "$out" | sed "s#^#  launch $c: #" >> "$LOG"
+  # a start that did not go well is shown in the run log too (an "ok" one only in result.log)
+  # (e.g. "SecurityException: Permission Denial ... not exported": the app cannot be started from adb shell without root)
+  if [ -z "$c" ] || grep -qE '^(Error|Status: (error|timeout)|java\.lang\.)' <<<"$out"; then
+    log "  $(msg device.launch_failed comp "${c:-$1}" out "$(echo "${out:-<no answer>}" | tr '\n' ' ')")"
+  fi
   settle 2
+  if [ -n "$webos" ]; then
+    local why; why=$(sh_ logcat -d 2>/dev/null | sed -n 's/.*launchWebosProjection() blocked: //p' | tr -d '\r' | head -1)
+    [ -n "$why" ] && log "  $(msg device.webos_blocked why "$why")"
+  fi
+  return 0
 }
 
 # Read the layout model once

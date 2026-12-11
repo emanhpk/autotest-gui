@@ -279,6 +279,15 @@ def compile_(root):
         fam[platform].append(arg)
         fn = "tc_" + arg.replace(".", "_")
         b = [f"# yaml:{tc.line} TC_{arg}", f"{fn}() {{", "  local __yt_n"]
+        # A variable set in a step's checks (e.g. local sw=$LAST_LAYOUT) is not set when the step's run fails and its
+        # checks are skipped: declare it empty up front, or a later step that reads it stops the TC under set -u.
+        later = []
+        for st in steps.v:
+            if isinstance(st.v, dict):
+                for line in text_list(st.v.get("checks"), "checks"):
+                    for v in re.findall(r"(?:^|;)\s*local\s+([A-Za-z_][A-Za-z0-9_]*)=", line):
+                        if v not in later: later.append(v)
+        if later: b[-1] += " " + " ".join(f'{v}=""' for v in later)
         b += text_list(d.get("setup"), "setup")
         for st in steps.v:
             if not isinstance(st.v, dict): raise Err(f"{st.line}: " + T("loader.step_form"))

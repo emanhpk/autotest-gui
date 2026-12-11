@@ -184,19 +184,25 @@ sl_swap3() { swipe3 "$1" "$(sl_toward "$1")"; }
 vdc_enter() { tap_node '^Enter$' vdc_enter || { record "$1" FAIL "$(msg helpers.no_vdc_button button Enter)"; return 1; }; settle 2; }
 vdc_exit()  { tap_node '^Exit$' vdc_exit || { record "$1" FAIL "$(msg helpers.no_vdc_button button Exit)"; return 1; }; settle 2; }
 
-# Tap the Window bar wherever it is. With <other pkg> on screen it sits in the gap between Map and that app: tap
-# there (tap_window_bar). Only when there is no such gap (Map 3-Cell, the other app hidden) its position is taken
-# from HomeScreen's log (wbar_bounds), which needs a neutral tap outside the app area and a log line - less reliable.
+# Tap the Window bar wherever it is, from what is on screen - never with a probe tap outside the app area: on CW that
+# strip is not free (a tap there opened another app).
+#   <other pkg> on screen: the bar is in the gap between Map and that app (tap_window_bar)
+#   only Map on screen (Map 3-Cell, the other app hidden): the bar is in the gap between Map and the edge of the app
+#   area (e.g. S2 x=140.., Map x=190..: bar at 140..190)
 tap_wbar() {   # [<other pkg>]
-  local b l r x y
+  local m ml mr gl gr x y i
   if [ -n "${1:-}" ] && [ -n "$(frame "$1")" ]; then tap_window_bar "$1"; return; fi
-  b=$(wbar_bounds)
-  if [ -n "$b" ] && [ "$b" != "?" ]; then
-    read -r l r <<<"$b"; x=$(((l+r)/2)); y=$(((S2_T+S2_B)/2)); sh_ input tap "$x" "$y"
-    log "  $(msg helpers.tap_wbar x "$x" y "$y")"; settle 3; return 0
+  for i in 1 2 3; do m=$(frame "$MAP_PKG"); [ -n "$m" ] && break; sleep 1; done
+  if [ -n "$m" ]; then
+    read -r ml _ mr _ <<<"$m"; gl=$((ml-S2_L)); gr=$((S2_R-mr))
+    if [ "$gl" -ge 4 ] || [ "$gr" -ge 4 ]; then
+      if [ "$gl" -ge "$gr" ]; then x=$(((S2_L+ml)/2)); else x=$(((mr+S2_R)/2)); fi
+      y=$(((S2_T+S2_B)/2)); sh_ input tap "$x" "$y"
+      log "  $(msg helpers.tap_wbar x "$x" y "$y") (Map x=$ml..$mr, S2 x=$S2_L..$S2_R)"; settle 3; return 0
+    fi
   fi
   [ -n "${1:-}" ] && { tap_window_bar "$1"; return; }
-  log "  $(msg helpers.no_wbar_tap) (tasks: $(task_positions | tr '\n' ' '))"; return 1
+  log "  $(msg helpers.no_wbar_tap) (Map: ${m:-<none>}, tasks: $(task_positions | tr '\n' ' '))"; return 1
 }
 
 # CW: Map 2-Cell + <other> 1-Cell -> drag the Window bar toward <other> until Map fills the 3 cells (at most twice)
