@@ -28,8 +28,8 @@ EOF
   [ -z "$res" ] && return 1
   local pkg x y dx=0 dy=0 f t
   read -r pkg x y <<<"$res"
-  # only the Guide task is affected by the shifted-coordinate issue; popups (HomeScreen) are reported correctly
-  if [ "$pkg" = "$GUIDE_PKG" ]; then
+  # only the full screen test apps (Guide, VDC) are affected by the shifted-coordinate issue; popups (HomeScreen) are reported correctly
+  if [ "$pkg" = "$GUIDE_PKG" ] || { [ -n "${VDC:-}" ] && [ "$pkg" = "$VDC" ]; }; then
     f=$(frame "$pkg"); t=$(task_bounds "$pkg")
     if [ -n "$f" ] && [ -n "$t" ]; then read -r fl ft _ _ <<<"$f"; read -r tl tt _ _ <<<"$t"; dx=$((fl-tl)); dy=$((ft-tt)); fi
   fi

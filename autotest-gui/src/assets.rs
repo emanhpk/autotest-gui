@@ -29,6 +29,7 @@ const LIB: &[(&str, &str)] = &[
 ];
 const GUIDE_APK: &[u8] = include_bytes!("../../TestFullscreen.apk");
 const MAP_APK: &[u8] = include_bytes!("../../FakeMap.apk");
+const VDC_APK: &[u8] = include_bytes!("../../test_vdc_fullscreen.apk");
 
 pub const SCRIPT_NAME: &str = "auto-test.sh";
 pub const TC_FILE_NAME: &str = "auto-test.yaml";
@@ -67,6 +68,7 @@ pub fn prepare() -> Result<Assets, String> {
             }
             write_if_changed(&dir.join("TestFullscreen.apk"), GUIDE_APK)?;
             write_if_changed(&dir.join("FakeMap.apk"), MAP_APK)?;
+            write_if_changed(&dir.join("test_vdc_fullscreen.apk"), VDC_APK)?;
             let script = dir.join(SCRIPT_NAME);
             #[cfg(unix)]
             {
@@ -171,7 +173,7 @@ mod tests {
 
     #[test]
     fn embedded_tc_file_lists_every_tc() {
-        assert_eq!(tc_list(TC_FILE, "W_").len(), 47);
-        assert_eq!(tc_list(TC_FILE, "SL_").len(), 59);
+        assert_eq!(tc_list(TC_FILE, "W_").len(), 70);
+        assert_eq!(tc_list(TC_FILE, "SL_").len(), 71);
     }
 }

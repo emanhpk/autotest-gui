@@ -27,6 +27,10 @@ checks.guide_not_s2 = Guide x={gl}..{gr} y={gt}..{gb} does not match the app are
 checks.guide_not_s1s2 = Guide x={gl}..{gr} y={gt}..{gb} does not cover S1+S2 (S2={l}..{r}, display 0..{w})
 checks.popup_shown = The safety mode confirmation popup is shown (Full Screen Mode)
 checks.popup_missing = No safety mode popup
+checks.two_apps_expected = two apps side by side expected, on screen: {apps}
+checks.no_app_shown = no app is shown
+checks.shown = {app} is shown, not in full screen
+checks.aa_not_s2 = Android Auto x={l}..{r} does not fill the app area S2 x={sl}..{sr}
 checks.content_cut = {app} lays its content out at {lw}x{lh} ({src} frame) but only {w}x{h} is shown: {dw}px cut off / off horizontally, {dh}px vertically
 checks.tda_frame = SystemUI's TDA x={l}..{r} y={t}..{b} differs from the shown Guide x={gl}..{gr} y={gt}..{gb}
 checks.tda_crop = SystemUI crops the TDA to {cw}x{ch}, not its size {w}x{h}
@@ -85,6 +89,8 @@ helpers.wbar_right = Window bar on the right edge (x={l}..{r})
 helpers.wbar_not_right = Window bar x={l}..{r} is not on the right edge
 helpers.cannot_tap_wbar = cannot tap the Window bar: Map/{app} is not shown
 helpers.tap_wbar = tap the Window bar at ({x},{y})
+helpers.no_vdc_button = "{button}" button of the VDC test app not found
+helpers.no_wbar_tap = cannot tap the Window bar: its position cannot be measured
 helpers.first_boot_reused = first boot: just done by the reset, reused ({tasks})
 helpers.camera_not_shown = the Camera does not show (the device cannot turn the Camera on)
 helpers.camera_no_video = the Camera closed itself right after opening: no camera video ({err}) - no camera is wired to this unit
@@ -160,6 +166,9 @@ env.m3p_installed_from = 3rd party Map is installed: {pkg} (from {apk})
 env.m3p_will_install = 3rd party Map is not installed - {pkg} is installed from {apk} when W_1.0.38 / SL_1.0.47 runs
 env.m3p_other_pkg = (the package in the APK is {pkg}, not the default {default} - the script uses {pkg})
 env.m3p_missing = no 3rd party Map ({apk}) -> W_1.0.38 / SL_1.0.47 will be N/A
+env.vdc_installed = VDC test app {pkg} installed
+env.vdc_will_install = VDC test app will be installed from {apk} when a TC needs it
+env.vdc_missing = no VDC test app ({apk}) -> the TCs with 2 full screen apps will be BLOCKED
 
 # ---- auto-test.sh
 main.unknown_arg = Unknown argument: {arg} (see: {script} --help)
@@ -185,6 +194,8 @@ main.no_app1 = no App 1 (use --app1)
 main.no_media = no default media app ({pkg}) - use --app1
 main.no_touch = cannot write events to {dev} (build {build} does not allow adb root)
 main.no_guide = HomeScreenGuide ({pkg}) could not be installed for user {user} ({apk} is missing or the install failed, see result.log)
+main.no_vdc = VDC test app ({pkg}) could not be installed for user {user} ({apk} is missing or the install failed, see result.log)
+main.bad_spam_rounds = --spam-rounds must be a number > 0
 main.camera_on = the Camera is shown (CameraLayout), so the Window bar is hidden - turn the Camera off and run again
 main.cannot_reset = cannot set up the starting state of the test case
 main.image = image:

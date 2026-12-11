@@ -96,16 +96,20 @@ _expect_same_layout() {
   else record "$step" FAIL "$(join_why "${why[@]}")"; fi
 }
 
-# expect_full <step> S1S2|S2
+# expect_full <step> S1S2|S2 [<pkg>]: <pkg> (default the Guide) is in full screen S1S2 / S2
 expect_full() { _expect_full "$@"; local rc=$?; hs_drop; return $rc; }
 _expect_full() {
-  local step="$1" want="$2" g fs why=()
-  shot_and_snap "$step"; g=$(frame "$GUIDE_PKG"); fs=$(fullscreen_status)
-  log "  Guide on screen: ${g:-<none>}   fullscreen=$fs   S2=$S2_L..$S2_R   display=${DISP_W}x${DISP_H}"
-  [ -z "$g" ] && { record "$step" FAIL "$(msg checks.guide_not_shown)"; return; }
+  local step="$1" want="$2" pkg="${3:-$GUIDE_PKG}" g fs why=() name
+  name=$([ "$pkg" = "$GUIDE_PKG" ] && echo Guide || echo "${pkg##*.}")
+  shot_and_snap "$step"; g=$(frame "$pkg"); fs=$(fullscreen_status)
+  log "  $name on screen: ${g:-<none>}   fullscreen=$fs   S2=$S2_L..$S2_R   display=${DISP_W}x${DISP_H}"
+  if [ -z "$g" ]; then
+    if [ "$pkg" = "$GUIDE_PKG" ]; then record "$step" FAIL "$(msg checks.guide_not_shown)"; else record "$step" FAIL "$(msg checks.not_shown app "${pkg##*.}")"; fi
+    return
+  fi
   read -r gl gt gr gb <<<"$g"
   [ "$fs" = "$want" ] || why+=("$(msg checks.fullscreen_expected fs "$fs" want "$want")")
-  local cut; cut=$(layout_cut "$GUIDE_PKG" "$g"); [ -n "$cut" ] && why+=("$cut")
+  local cut; cut=$(layout_cut "$pkg" "$g"); [ -n "$cut" ] && why+=("$cut")
   # SystemUI's TaskDisplayArea: a full screen app fills it, so it is the Guide's area, and its window crop is its size
   local tda xl xt xr xb cw ch; tda=$(tda_state)
   if [ -n "$tda" ]; then
@@ -133,9 +137,9 @@ _expect_full() {
         && [ "$dt" -le "$EDGE" ] && [ "$db" -le "$EDGE" ]; } \
       || why+=("$(msg checks.guide_not_s1s2 gl "$gl" gr "$gr" gt "$gt" gb "$gb" l "$S2_L" r "$S2_R" w "$DISP_W")")
   fi
-  if [ ${#why[@]} -eq 0 ]; then record "$step" PASS "Guide full $want (x=$gl..$gr, y=$gt..$gb)"
+  if [ ${#why[@]} -eq 0 ]; then record "$step" PASS "$name full $want (x=$gl..$gr, y=$gt..$gb)"
   else record "$step" FAIL "$(join_why "${why[@]}")"; fi
-  check_reported "$GUIDE_PKG" "$step"
+  check_reported "$pkg" "$step"
 }
 
 expect_popup() {
@@ -143,4 +147,56 @@ expect_popup() {
   if has_nodes 'id/btn_confirm' 'id/btn_cancel'; then
     record "$step" PASS "$(msg checks.popup_shown)"
   else record "$step" FAIL "$(msg checks.popup_missing)"; fi
+}
+
+# The apps on screen now, driver side first: "<driver pkg> <weight>" then "<passenger pkg> <weight>" (one line each)
+apps_driver_first() {
+  if [ "$DRIVE" = LHD ]; then task_positions; else task_positions | awk '{ l[NR] = $0 } END { for (i = NR; i >= 1; i--) print l[i] }'; fi
+}
+
+# expect_two <step> <driver cells> <passenger cells>: two apps side by side with these widths, whichever apps they are
+expect_two() {
+  local step="$1" d p
+  d=$(apps_driver_first | sed -n 1p); p=$(apps_driver_first | sed -n 2p)
+  [ -z "$p" ] && { shot "$step"; record "$step" FAIL "$(msg checks.two_apps_expected apps "$(task_positions | tr '\n' ' ')")"; return 1; }
+  expect_layout "$step" "${d%% *}" "$2" "${p%% *}" "$3"
+}
+
+# expect_pair <step> <pkg A> <cells A> <pkg B> <cells B>: A and B side by side, on whichever side each one is
+expect_pair() {
+  local step="$1" a="$2" ac="$3" b="$4" bc="$5" d
+  d=$(apps_driver_first | sed -n 1p); d=${d%% *}
+  if [ "$d" = "$b" ]; then expect_layout "$step" "$b" "$bc" "$a" "$ac"; else expect_layout "$step" "$a" "$ac" "$b" "$bc"; fi
+}
+
+# expect_now <step>: the layout on screen now is a valid one (apps where HomeScreen says, not full screen) - for
+# "layout follows the last change", where the TC does not say which layout
+expect_now() {
+  local step="$1" d p
+  d=$(apps_driver_first | sed -n 1p); p=$(apps_driver_first | sed -n 2p)
+  log "  layout now: $(task_positions | tr '\n' ' ')"
+  [ -z "$d" ] && { shot "$step"; record "$step" FAIL "$(msg checks.no_app_shown)"; return 1; }
+  if [ -n "$p" ]; then expect_layout "$step" "${d%% *}" "${d##* }" "${p%% *}" "${p##* }"; else expect_layout "$step" "${d%% *}" "${d##* }"; fi
+}
+
+# expect_shown <step> <pkg>: <pkg> is on screen and nothing is in full screen
+expect_shown() {
+  local step="$1" pkg="$2" f fs
+  shot_and_snap "$step"; f=$(frame "$pkg"); fs=$(fullscreen_status); hs_drop
+  log "  ${pkg##*.}: ${f:-<none>}  fullscreen=$fs  tasks: $(task_positions | tr '\n' ' ')"
+  if [ -z "$f" ]; then record "$step" FAIL "$(msg checks.not_shown app "${pkg##*.}")"
+  elif [ -n "$fs" ] && [ "$fs" != NONE ]; then record "$step" FAIL "$(msg checks.still_fullscreen fs "$fs")"
+  else record "$step" PASS "$(msg checks.shown app "${pkg##*.}")"; fi
+}
+
+# expect_aa <step>: Android Auto fills the app area S2 (full S2) and there is no Window bar
+expect_aa() {
+  local step="$1" a="${AA%%/*}" f l t r b why=()
+  f=$(frame "$a"); shot "$step"
+  log "  AA ($a): ${f:-<none>}   S2=$S2_L..$S2_R"
+  if [ -z "$f" ]; then record "$step" FAIL "$(msg checks.not_shown app "$a")"; return 1; fi
+  read -r l t r b <<<"$f"
+  { near "$l" "$S2_L" $((TOL+BARW)) && near "$r" "$S2_R" $((TOL+BARW)); } || why+=("$(msg checks.aa_not_s2 l "$l" r "$r" sl "$S2_L" sr "$S2_R")")
+  if [ ${#why[@]} -eq 0 ]; then record "$step" PASS "AA full S2 (x=$l..$r)"; else record "$step" FAIL "$(join_why "${why[@]}")"; fi
+  expect_wbar "$step" none
 }

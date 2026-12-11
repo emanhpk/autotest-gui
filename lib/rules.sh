@@ -9,7 +9,7 @@ app_var() {
   case "$1" in
     app1) echo APP1 ;; ax1) echo AX1 ;; ax2) echo AX2 ;; lapp) echo LAPP ;; camera) echo CAM ;; map3p) echo M3P ;;
     phone) echo PHONE ;; vc) echo VC ;; btm) echo BTM ;; call) echo CALL ;; man) echo MAN ;; gleo) echo GLEO ;;
-    guide_pkg) echo GUIDE_PKG ;;
+    guide_pkg) echo GUIDE_PKG ;; aa) echo AA ;; webos) echo WEBOS ;; vdc) echo VDC ;;
   esac
 }
 app_label() {
@@ -19,6 +19,7 @@ app_label() {
     map3p) echo "3rd party Navi/Map (--map3p / --map3p-apk)" ;; phone) echo "Phone (--phone)" ;;
     vc) echo "Vehicle control (--vehicle-control)" ;; btm) echo "Bluetooth music (--bt-music)" ;; call) echo "Call (--call)" ;;
     man) echo "Manual (--manual)" ;; gleo) echo "Gleo (--gleo)" ;; guide_pkg) echo "HomeScreenGuide (--apk)" ;;
+    aa) echo "Android Auto (--aa)" ;; webos) echo "webOS projection (--webos)" ;; vdc) echo "VDC test app (--vdc-apk)" ;;
   esac
 }
 
@@ -30,7 +31,7 @@ not_applicable() {
   side=$(tc_meta "$1" drive)
   [ -n "$side" ] && [ "$side" != "$DRIVE" ] && { msg rules.other_side side "$side" drive "$DRIVE"; echo; return; }
   for key in $(tc_meta "$1" requires); do
-    case "$key" in app1|guide_pkg) continue ;; esac   # checked in the main loop (BLOCKED) / installed from the APK first
+    case "$key" in app1|guide_pkg|vdc) continue ;; esac   # checked in the main loop (BLOCKED) / installed from the APK first
     var=$(app_var "$key"); c=${!var}
     [ -z "$c" ] && { msg rules.no_app app "$(app_label "$key")"; echo; return; }
     installed "${c%%/*}" || { msg rules.missing_app pkg "${c%%/*}"; echo; return; }

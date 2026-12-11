@@ -42,7 +42,7 @@ reset_W() {
   sh_ am force-stop --user "$USER_ID" "$GUIDE_PKG"
   [ -n "$LAPP" ] && sh_ am force-stop --user "$USER_ID" "${LAPP%%/*}"
   [ -n "$M3P" ] && sh_ am force-stop --user "$USER_ID" "${M3P%%/*}"; [ -n "$M3P2" ] && sh_ am force-stop --user "$USER_ID" "${M3P2%%/*}"
-  for c in "$BTM" "$CALL" "$MAN" "$GLEO"; do [ -n "$c" ] && sh_ am force-stop --user "$USER_ID" "${c%%/*}"; done
+  for c in "$BTM" "$CALL" "$MAN" "$GLEO" "$AA" "$WEBOS" "$VDC"; do [ -n "$c" ] && sh_ am force-stop --user "$USER_ID" "${c%%/*}"; done
   [ -n "$AX1" ] && sh_ am force-stop --user "$USER_ID" "${AX1%%/*}"; [ -n "$AX2" ] && sh_ am force-stop --user "$USER_ID" "${AX2%%/*}"
   settle 2
   hs_snap
@@ -71,7 +71,7 @@ reset_W() {
 reset_SL() {
   leave_fullscreen
   ensure_camera_off
-  local c; for c in "$GUIDE_PKG" "${LAPP%%/*}" "${AX2%%/*}" "${M3P%%/*}" "${PHONE%%/*}" "${VC%%/*}"; do
+  local c; for c in "$GUIDE_PKG" "${LAPP%%/*}" "${AX2%%/*}" "${M3P%%/*}" "${PHONE%%/*}" "${VC%%/*}" "${AA%%/*}" "${WEBOS%%/*}" "$VDC"; do
     [ -n "$c" ] && sh_ am force-stop --user "$USER_ID" "$c"
   done
   first_boot
@@ -89,7 +89,7 @@ reset_SL() {
 reset_SL_boot() {   # Connect S/L after "vehicle first boots": only Map, 2-Cell, no Window bar
   leave_fullscreen
   ensure_camera_off
-  local c; for c in "$GUIDE_PKG" "${LAPP%%/*}" "${APP1%%/*}" "${AX2%%/*}" "${M3P%%/*}" "${PHONE%%/*}" "${VC%%/*}"; do
+  local c; for c in "$GUIDE_PKG" "${LAPP%%/*}" "${APP1%%/*}" "${AX2%%/*}" "${M3P%%/*}" "${PHONE%%/*}" "${VC%%/*}" "${AA%%/*}" "${WEBOS%%/*}" "$VDC"; do
     [ -n "$c" ] && sh_ am force-stop --user "$USER_ID" "$c"
   done
   first_boot; FRESH_BOOT=1

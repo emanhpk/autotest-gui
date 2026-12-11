@@ -173,3 +173,33 @@ sl_a1() { echo "${APP1%%/*}"; }
 # physical direction (left|right) pointing from <pkg>'s window toward the other side of the app area
 sl_toward() { local f l r; f=$(frame "$1"); read -r l _ r _ <<<"$f"; if [ $(((l+r)/2)) -lt $(((S2_L+S2_R)/2)) ]; then echo right; else echo left; fi; }
 sl_swap3() { swipe3 "$1" "$(sl_toward "$1")"; }
+
+########## Full screen TCs (W_1.0.74 .., SL_1.0.96 ..) ##########
+# VDC test app ($VDC, full screen app "B"): its own "Enter" / "Exit" buttons (Compose, matched by text) put it in /
+# take it out of full screen, like Hide / Show SystemBars of the Guide.
+vdc_enter() { tap_node '^Enter$' vdc_enter || { record "$1" FAIL "$(msg helpers.no_vdc_button button Enter)"; return 1; }; settle 2; }
+vdc_exit()  { tap_node '^Exit$' vdc_exit || { record "$1" FAIL "$(msg helpers.no_vdc_button button Exit)"; return 1; }; settle 2; }
+
+# Tap the Window bar wherever it is (between two apps, or at the edge of a 3-Cell Map). Its position comes from
+# HomeScreen's log (wbar_bounds); when it cannot be measured, the gap between Map and <other pkg> is tapped.
+tap_wbar() {   # [<other pkg>]
+  local b l r x y
+  b=$(wbar_bounds)
+  if [ -n "$b" ] && [ "$b" != "?" ]; then
+    read -r l r <<<"$b"; x=$(((l+r)/2)); y=$(((S2_T+S2_B)/2)); sh_ input tap "$x" "$y"
+    log "  $(msg helpers.tap_wbar x "$x" y "$y")"; settle 3; return 0
+  fi
+  [ -n "${1:-}" ] && { tap_window_bar "$1"; return; }
+  log "  $(msg helpers.no_wbar_tap)"; return 1
+}
+
+# CW: Map 2-Cell + <other> 1-Cell -> drag the Window bar toward <other> until Map fills the 3 cells (at most twice)
+w_map3() {   # <other pkg>
+  local i
+  for i in 1 2; do
+    [ "$(task_weight "$MAP_PKG")" = 3 ] && return 0
+    [ -n "$(frame "$1")" ] || break
+    swipe_window_bar toward_other "$1" >/dev/null
+  done
+  [ "$(task_weight "$MAP_PKG")" = 3 ]
+}

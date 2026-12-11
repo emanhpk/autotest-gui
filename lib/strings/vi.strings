@@ -27,6 +27,10 @@ checks.guide_not_s2 = Guide x={gl}..{gr} y={gt}..{gb} không khớp vùng S2 x={
 checks.guide_not_s1s2 = Guide x={gl}..{gr} y={gt}..{gb} không phủ S1+S2 (S2={l}..{r}, display 0..{w})
 checks.popup_shown = Hiện popup xác nhận safety mode (Full Screen Mode)
 checks.popup_missing = Không thấy popup safety mode
+checks.two_apps_expected = cần 2 app cạnh nhau, trên màn hình: {apps}
+checks.no_app_shown = không có app nào hiển thị
+checks.shown = {app} đang hiển thị, không ở full screen
+checks.aa_not_s2 = Android Auto x={l}..{r} không phủ hết vùng app S2 x={sl}..{sr}
 checks.content_cut = {app} được dàn trang theo kích thước {lw}x{lh} (khung {src}) nhưng chỉ hiển thị {w}x{h}: nội dung bị cắt / lệch {dw}px chiều ngang, {dh}px chiều dọc
 checks.tda_frame = TDA của SystemUI x={l}..{r} y={t}..{b} khác vùng Guide đang hiển thị x={gl}..{gr} y={gt}..{gb}
 checks.tda_crop = SystemUI crop TDA thành {cw}x{ch}, khác kích thước TDA {w}x{h}
@@ -85,6 +89,8 @@ helpers.wbar_right = Window bar ở cạnh phải (x={l}..{r})
 helpers.wbar_not_right = Window bar x={l}..{r} không ở cạnh phải
 helpers.cannot_tap_wbar = không tap được Window bar: Map/{app} không hiển thị
 helpers.tap_wbar = tap Window bar tại ({x},{y})
+helpers.no_vdc_button = không thấy nút "{button}" của app test VDC
+helpers.no_wbar_tap = không tap được Window bar: không đo được vị trí của nó
 helpers.first_boot_reused = first boot: vừa thực hiện khi reset, dùng lại ({tasks})
 helpers.camera_not_shown = Camera không lên màn hình (máy không bật được Camera)
 helpers.camera_no_video = Camera tự tắt ngay sau khi mở: không có tín hiệu video camera ({err}) - máy test chưa nối camera
@@ -160,6 +166,9 @@ env.m3p_installed_from = 3rd party Map đã cài: {pkg} (từ {apk})
 env.m3p_will_install = 3rd party Map chưa cài - sẽ tự cài {pkg} từ {apk} khi chạy W_1.0.38 / SL_1.0.47
 env.m3p_other_pkg = (package trong APK là {pkg}, khác mặc định {default} - script dùng {pkg})
 env.m3p_missing = không có 3rd party Map ({apk}) -> W_1.0.38 / SL_1.0.47 sẽ N/A
+env.vdc_installed = đã cài app test VDC {pkg}
+env.vdc_will_install = app test VDC sẽ được cài từ {apk} khi có TC cần
+env.vdc_missing = không có app test VDC ({apk}) -> các TC 2 app full screen sẽ BLOCKED
 
 # ---- auto-test.sh
 main.unknown_arg = Tham số không hợp lệ: {arg} (xem: {script} --help)
@@ -185,6 +194,8 @@ main.no_app1 = không có App 1 (dùng --app1)
 main.no_media = không có app media mặc định ({pkg}) - dùng --app1
 main.no_touch = không ghi được sự kiện vào {dev} (build {build} không cho adb root)
 main.no_guide = chưa cài được HomeScreenGuide ({pkg}) cho user {user} (thiếu {apk} hoặc cài thất bại, xem result.log)
+main.no_vdc = chưa cài được app test VDC ({pkg}) cho user {user} (thiếu {apk} hoặc cài thất bại, xem result.log)
+main.bad_spam_rounds = --spam-rounds phải là số > 0
 main.camera_on = Camera đang hiển thị (CameraLayout) nên Window bar bị ẩn - tắt Camera rồi chạy lại
 main.cannot_reset = không dựng được trạng thái ban đầu của test case
 main.image = ảnh:

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # HomeScreen - window layout / Window bar / positioning / resizing / launch / terminate / camera / full screen test cases
-#   Connect Wide (CW/CWF)        : TC_W_1.0.1 .. TC_W_1.0.48   (Test Case HS for CW 26JUN04 UX 2.1.8; W_1.0.37 not scripted)
-#   Connect Standard/Lite (CSL)  : TC_SL_1.0.1 .. TC_SL_1.0.59 (Test Case HS for CSL 26May15 UX 2.1.8)
+#   Connect Wide (CW/CWF)        : TC_W_1.0.1 .. TC_W_1.0.48, TC_W_1.0.74 .. TC_W_1.0.96   (Test Case HS for CW 26JUN04 UX 2.1.8; W_1.0.37 not scripted)
+#   Connect Standard/Lite (CSL)  : TC_SL_1.0.1 .. TC_SL_1.0.59, TC_SL_1.0.96 .. TC_SL_1.0.107 (Test Case HS for CSL 26May15 UX 2.1.8)
 #   The test cases (list, run order, steps, requirements) are read from auto-test.yaml next to this script (--tc-file:
 #   another file; see the top of the YAML). This file is the entry point; the library the test cases use (device
 #   readers, gestures, expect_* checks, report) is in lib/ next to it, by layer (lib/README.md).
@@ -12,11 +12,13 @@
 #                       [--video fail|all|none] [--apk Guide.apk] [--map3p-apk Map.apk] [--check] [--adb-root]
 #                       [--app1-close C] [--app2 C] [--phone C] [--vehicle-control C] [--camera C]
 #                       [--bt-music C] [--call C] [--manual C] [--gleo C] [--fixed-waits] [--lang vi|en]
+#                       [--aa C] [--webos C] [--vdc-apk F] [--spam-rounds N]
 #                       [--stop-file F] [--pause-file F] [--restore] [--events]
 #   App overrides (package or package/activity; empty = found on the device): --map-pkg Map/Navi, --app1 App 1 (media),
 #   --app1-close App 1 of the launch/terminate TCs (appmarket), --app2 App 2 (radio), --landscape-app landscape-only
 #   app, --map3p 3rd party Map, --phone / --vehicle-control (SL_1.0.59), --camera, --bt-music / --call / --manual
-#   (W_1.0.46), --gleo (W_1.0.47).
+#   (W_1.0.46), --gleo (W_1.0.47), --aa Android Auto (full screen TCs, need not be connected), --webos webOS projection
+#   (W_1.0.86 ..). --spam-rounds N: rounds of the "spam" full screen TCs (default 10).
 #   TC: TC_W_1.0.5 / W1.0.5 / TC_SL_1.0.13 / SL1.0.13, or just 1.0.13 (family of the connected device).
 #   Default: every test case of the device's family (CW -> TC_W, CS/CS14/CL -> TC_SL) in the order of the YAML file.
 #   --tc-file F test case file (default: auto-test.yaml next to this script)
@@ -31,7 +33,8 @@
 #   --stop-file F  stop gracefully (vehicle state restored) as soon as file F exists - used by the GUI (autotest-gui),
 #                  works on every OS (Windows cannot send Ctrl+C to a child process)
 #   APKs next to this script are installed when needed: TestFullscreen.apk = HomeScreenGuide (com.hmg.homescreen.sample,
-#   full screen TCs), FakeMap.apk = 3rd party Navi/Map (W_1.0.38, SL_1.0.47). --apk / --map3p-apk use other files.
+#   full screen TCs), FakeMap.apk = 3rd party Navi/Map (W_1.0.38, SL_1.0.47), test_vdc_fullscreen.apk = VDC test app
+#   (com.tunanh.vdc_testui, full screen app "B" of the two-full-screen-app TCs). --apk / --map3p-apk / --vdc-apk use other files.
 #   Evidence: every checked step is screenshotted; a FAIL step also gets an annotated copy
 #   (FAIL_<TC>_<step>.png: real app frames + expected app area + error text). Each TC is screen-recorded;
 #   --video fail (default) keeps the video only for FAIL/BLOCKED TCs, all keeps every video, none disables it.
@@ -98,10 +101,17 @@ CALL="com.hmg.app.car.btphonehmi/.MainActivity"                                #
 MAN="com.lge.app.car.manualhmi/.presentation.activities.MainActivity"          # Manual (landscape-only)
 GLEO="ai.umos.ambientai/.GenesisLauncherAlias"                                 # Gleo
 M3P_DEFAULT="com.example.mapone/.MainActivity"    # "3rd party Navi/Map 1" = Fake Map (FakeMap.apk)
+AA_DEFAULT="com.google.android.embedded.projection"                          # Android Auto (launcher resolved on the device)
+WEBOS_DEFAULT="com.lge.app.car.webosprojectionhmi/.main.MainActivity"         # webOS projection (CW)
+VDC_PKG="com.tunanh.vdc_testui"                                               # VDC test app: full screen app "B" (Enter / Exit buttons)
+AA=""; WEBOS=""; VDC=""
+SPAM_ROUNDS=10   # rounds of the "spam" full screen TCs (--spam-rounds)
 # APKs shipped in the script's folder (works wherever the folder is copied)
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 GUIDE_APK_DEFAULT="$SCRIPT_DIR/TestFullscreen.apk"   # HomeScreenGuide (com.hmg.homescreen.sample)
 M3P_APK_DEFAULT="$SCRIPT_DIR/FakeMap.apk"            # 3rd party Navi/Map; if its package is not M3P_DEFAULT's, the APK's own package is used
+VDC_APK_DEFAULT="$SCRIPT_DIR/test_vdc_fullscreen.apk"   # VDC test app ($VDC_PKG)
+VDC_APK=""
 M3P=""; M3P2=""; M3P_APK=""; M3P_APK_GIVEN=0; M3P_GIVEN=0
 TOAST_RESIZE="This app can only be used at the current screen size."   # CW   # double tap on a landscape-only app
 TOAST_RESIZE_SL="This app can only be used in full screen."   # CS/CL: double tap on a landscape-only app
@@ -154,6 +164,10 @@ while [ $# -gt 0 ]; do
     --call) CALL="$2"; shift 2 ;;
     --manual) MAN="$2"; shift 2 ;;
     --gleo) GLEO="$2"; shift 2 ;;
+    --aa) AA="$2"; shift 2 ;;
+    --webos) WEBOS="$2"; shift 2 ;;
+    --vdc-apk) VDC_APK="$2"; shift 2 ;;
+    --spam-rounds) SPAM_ROUNDS="$2"; shift 2 ;;
     --video) VIDEO="$2"; shift 2 ;;
     --check) CHECK_ONLY=1; shift ;;
     --adb-root) ADB_ROOT=1; shift ;;
@@ -170,6 +184,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 case "$VIDEO" in fail|all|none) ;; *) msg main.bad_video; echo; exit 2 ;; esac
+case "$SPAM_ROUNDS" in ''|*[!0-9]*|0) msg main.bad_spam_rounds; echo; exit 2 ;; esac
 
 # Git Bash / MSYS on Windows rewrites arguments that look like paths (/sdcard/... -> C:/Program Files/Git/sdcard/...)
 case "$(uname -s 2>/dev/null)" in MINGW*|MSYS*|CYGWIN*) export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' ;; esac
@@ -278,12 +293,16 @@ resolve_m3p
 [ -z "$AX1" ] && installed "$AX1_DEFAULT" && AX1=$AX1_DEFAULT
 [ -z "$AX2" ] && installed "$AX2_DEFAULT" && AX2=$AX2_DEFAULT
 if [ -z "$LAPP" ]; then for c in "${LANDSCAPE_CANDIDATES[@]}"; do installed "$c" && { LAPP=$c; break; }; done; fi
+[ -z "$AA" ] && installed "$AA_DEFAULT" && AA=$AA_DEFAULT
+[ -z "$WEBOS" ] && installed "${WEBOS_DEFAULT%%/*}" && WEBOS=$WEBOS_DEFAULT
+[ -z "$VDC_APK" ] && VDC_APK=$VDC_APK_DEFAULT
+installed "$VDC_PKG" && VDC=$VDC_PKG
 
 if [ "$CHECK_ONLY" = 1 ]; then log "== $(msg main.check_title serial "$("${ADB[@]}" get-serialno 2>/dev/null)" n "${#TCS[@]}") =="
 else log "== HomeScreen full screen tests on $("${ADB[@]}" get-serialno 2>/dev/null): ${TCS[*]} =="; fi
 log "Device: product=$PRODUCT platform=$PLATFORM drive=$DRIVE vehicle=$EV_TYPE build=$BUILD_TYPE user=$USER_ID display=${DISP_W}x${DISP_H} density=$DENS"
 log "Layout: 1-Cell=${CELL1:-?}px 2-Cell=${CELL2:-?}px app area S2: x ${S2_L:-?}..${S2_R:-?} y ${S2_T:-?}..${S2_B:-?} tolerance=${TOL}px"
-log "Apps: Map=${MAP_PKG:-?} App1=${APP1:-?} App1(close/launch)=${AX1:-?} App2=${AX2:-?} Landscape=${LAPP:-?} 3rdMap=${M3P:-?}${PHONE:+ Phone=$PHONE}${VC:+ VehicleControl=$VC}${CAM:+ Camera=$CAM}"
+log "Apps: Map=${MAP_PKG:-?} App1=${APP1:-?} App1(close/launch)=${AX1:-?} App2=${AX2:-?} Landscape=${LAPP:-?} 3rdMap=${M3P:-?}${PHONE:+ Phone=$PHONE}${VC:+ VehicleControl=$VC}${CAM:+ Camera=$CAM} AA=${AA:-?} webOS=${WEBOS:-?} VDC=${VDC:-?}"
 
 auto_root_for_touch
 check_device
@@ -295,8 +314,8 @@ if [ "$CHECK_ONLY" = 1 ]; then [ $PF_ERR = 0 ] && exit 0; exit 4; fi
 make_result_dir   # checks passed: from here on the run keeps its results
 
 # Install the APKs shipped next to the script when a requested TC needs them and the app is missing
-needs_guide=0; needs_3p=0
-for t in "${TCS[@]}"; do tc_has "$t" requires guide_pkg && needs_guide=1; tc_has "$t" requires map3p && needs_3p=1; done
+needs_guide=0; needs_3p=0; needs_vdc=0
+for t in "${TCS[@]}"; do tc_has "$t" requires guide_pkg && needs_guide=1; tc_has "$t" requires map3p && needs_3p=1; tc_has "$t" requires vdc && needs_vdc=1; done
 if [ -n "$APK" ]; then install_apk "$APK" "APK (--apk)"
 elif [ $needs_guide = 1 ] && ! installed "$GUIDE_PKG" && [ -f "$GUIDE_APK_DEFAULT" ]; then install_apk "$GUIDE_APK_DEFAULT" "HomeScreenGuide"; fi
 # an APK chosen with --map3p-apk is (re)installed every time, like --apk: it may be a new build of the same package
@@ -305,7 +324,9 @@ if [ $needs_3p = 1 ] && [ -f "$M3P_APK" ] && { [ -z "$M3P" ] || [ "$M3P_APK_GIVE
   install_apk "$M3P_APK" "3rd party Map" && resolve_m3p
   log "  3rd party Map: ${M3P:-$(msg main.none)}"
 fi
+if [ $needs_vdc = 1 ] && ! installed "$VDC_PKG" && [ -f "$VDC_APK" ]; then install_apk "$VDC_APK" "VDC test app" && VDC=$VDC_PKG; fi
 [ $needs_guide = 1 ] && grant_runtime_perms "$GUIDE_PKG"
+[ $needs_vdc = 1 ] && grant_runtime_perms "$VDC_PKG"
 [ $needs_3p = 1 ] && grant_runtime_perms "$M3P"
 
 applicable=0; for TC in "${TCS[@]}"; do [ -z "$(not_applicable "$TC")" ] && applicable=1; done
@@ -344,6 +365,9 @@ for TC in "${TCS[@]}"; do
   fi
   if tc_has "$TC" requires guide_pkg && ! installed "$GUIDE_PKG"; then
     record "-" BLOCKED "$(msg main.no_guide pkg "$GUIDE_PKG" user "$USER_ID" apk "$GUIDE_APK_DEFAULT")"; continue
+  fi
+  if tc_has "$TC" requires vdc && ! installed "$VDC_PKG"; then
+    record "-" BLOCKED "$(msg main.no_vdc pkg "$VDC_PKG" user "$USER_ID" apk "$VDC_APK")"; continue
   fi
   if [ -n "$(camera_overlay_frame)" ] && [ "$(tc_meta "$TC" allows_camera)" != true ]; then
     record "-" BLOCKED "$(msg main.camera_on)"; continue

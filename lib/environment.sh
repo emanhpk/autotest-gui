@@ -248,4 +248,7 @@ check_device() {
     else pf_ok "$(msg env.m3p_will_install pkg "$mp" apk "${M3P_APK:-$M3P_APK_DEFAULT}")"; fi
     [ -n "$mp" ] && [ "$mp" != "${M3P_DEFAULT%%/*}" ] && log "             $(msg env.m3p_other_pkg pkg "$mp" default "${M3P_DEFAULT%%/*}")"
   else pf_warn "$(msg env.m3p_missing apk "${M3P_APK:-$M3P_APK_DEFAULT}")"; fi
+  if installed "$VDC_PKG"; then pf_ok "$(msg env.vdc_installed pkg "$VDC_PKG")"
+  elif [ -f "${VDC_APK:-$VDC_APK_DEFAULT}" ]; then pf_ok "$(msg env.vdc_will_install apk "${VDC_APK:-$VDC_APK_DEFAULT}")"
+  else pf_warn "$(msg env.vdc_missing apk "${VDC_APK:-$VDC_APK_DEFAULT}")"; fi
 }

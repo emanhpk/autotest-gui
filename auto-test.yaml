@@ -9,7 +9,9 @@
 #   requires  apps the TC uses; a missing one makes the TC N/A (app1: BLOCKED; guide_pkg / map3p: installed from
 #             the APK next to the script first). Keys: app1 (media, --app1), ax1 (appmarket, --app1-close),
 #             ax2 (radio, --app2), lapp (landscape-only), camera, map3p (3rd party Map), phone, vc (vehicle control),
-#             btm (Bluetooth music), call, man (manual), gleo, guide_pkg (HomeScreenGuide)
+#             btm (Bluetooth music), call, man (manual), gleo, guide_pkg (HomeScreenGuide), aa (Android Auto, --aa),
+#             webos (webOS projection, --webos), vdc (VDC test app = full screen app "B": installed from
+#             test_vdc_fullscreen.apk next to the script first; missing: BLOCKED)
 #   needs     what the vehicle / build must support, else N/A (touch: BLOCKED): s1s2 (full S1+S2: EV/HEV/PHEV),
 #             safety_popup (EV only), dev_mode (homescreen_dev_mode works: not a user build),
 #             touch (gestures written to the touchscreen: adb root)
@@ -1277,6 +1279,1298 @@ test_cases:
           - 'swipe_window_bar toward_map "$m2"'
         checks:
           - 'expect_layout Step3 "$MAP_PKG" 1 "$m2" 2'
+
+  # ---- Full screen (TC_W_1.0.74 .. 1.0.96, Test Case HS for CW 26JUN04 UX 2.1.8): enter / exit full screen while other
+  # apps, Map, Android Auto, a 2nd full screen app and webOS are used, then the same flows spammed ----
+  # "FS app" / "A" / "HSG" = HomeScreenGuide ($GUIDE_PKG), "B" = VDC test app ($VDC, its own Enter / Exit buttons),
+  # "Map HK" (Map hard key) = launch "$MAP_PKG", "App 1" = $APP1 (media, the default home), "App 2" = $AX2,
+  # "App 3" = $AX1, "Landscape-only app" = $LAPP, "AA" = Android Auto ($AA, need not be connected), webOS = $WEBOS.
+  # Setups: S1S2 = as TC_W_1.0.5 (precondition 1), S2 = dev mode off (precondition 1 off), safety mode popup = as
+  # TC_W_1.0.7 (precondition 0, EV). "Map 2-Cell on the left" of the TC = Map on the driver side (right side on RHD).
+  # "Tap Window bar" swaps the two apps (tap_wbar). Spam TCs repeat $SPAM_ROUNDS times (--spam-rounds, default 10).
+
+  # 1.0.74: S1S2 - enter / exit full screen with Map HK, App 2 and a landscape-only app, then tap Window bar
+  - id: TC_W_1.0.74
+    arg: W_1.0.74
+    platform: W
+    drive: LHD/RHD
+    requires: [guide_pkg, ax2, lapp]
+    needs: [s1s2, dev_mode]
+    setup:
+      - 'precondition 1'
+      - 'local g="$GUIDE_PKG" a2="${AX2%%/*}" l="${LAPP%%/*}"'
+    steps:
+      - action: 'Pre: Map 2-Cell + FS app 1-Cell'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_layout Step0 "$MAP_PKG" 2 "$g" 1'
+          - 'local before=$LAST_LAYOUT'
+      - action: 'Step 1: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step1'
+        checks:
+          - 'expect_full Step1 S1S2'
+      - action: 'Step 2: Tap Show SystemBars'
+        run:
+          - 'show_bars Step2'
+        checks:
+          - 'expect_same_layout Step2 "$before"'
+      - action: 'Step 3: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step3_hide'
+        checks:
+          - 'expect_full Step3_hide S1S2'
+      - action: 'Step 3: Open Map HK -> exit full screen, previous layout'
+        run:
+          - 'launch "$MAP_PKG"'
+        checks:
+          - 'expect_same_layout Step3 "$before"'
+      - action: 'Step 4: Open FS app'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_full Step4 S1S2'
+      - action: 'Step 5: Open App 2 ($a2) -> App 2 replaces FS app (1-Cell), Map 2-Cell'
+        run:
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step5 "$MAP_PKG" 2 "$a2" 1'
+      - action: 'Step 6: Open FS app'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_full Step6 S1S2'
+      - action: 'Step 7: Open Landscape-only app ($l) -> L-only app 2-Cell, Map 1-Cell'
+        run:
+          - 'launch "$LAPP"'
+        checks:
+          - 'expect_layout Step7 "$MAP_PKG" 1 "$l" 2'
+      - action: 'Step 8: Open FS app'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_full Step8 S1S2'
+      - action: 'Step 9: Tap Show SystemBars -> previous layout'
+        run:
+          - 'show_bars Step9'
+        checks:
+          - 'expect_same_layout Step9 "$before"'
+      - action: 'Step 10: Tap Window bar -> FS app 1-Cell (driver side), Map 2-Cell'
+        run:
+          - 'tap_wbar "$g"'
+        checks:
+          - 'expect_layout Step10 "$g" 1 "$MAP_PKG" 2'
+
+  # 1.0.75: S2 (dev mode off) - FS app swapped to the driver side and 2-Cell, then App 2, Map HK, Window bar
+  - id: TC_W_1.0.75
+    arg: W_1.0.75
+    platform: W
+    drive: LHD/RHD
+    requires: [guide_pkg, ax2]
+    needs: [s1s2, touch]
+    setup:
+      - 'precondition 1 off'
+      - 'local g="$GUIDE_PKG" a2="${AX2%%/*}"'
+    steps:
+      - action: 'Pre: Map 2-Cell + FS app 1-Cell'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_layout Step0_open "$MAP_PKG" 2 "$g" 1'
+      - action: 'Pre: 3-finger swipe to swap - FS app on the driver side'
+        run:
+          - 'sl_swap3 "$g"'
+        checks:
+          - 'expect_layout Step0_swap "$g" 1 "$MAP_PKG" 2'
+      - action: 'Pre: Drag Window bar - FS app 2-Cell, Map 1-Cell'
+        run:
+          - 'swipe_window_bar toward_map "$g"'
+        checks:
+          - 'expect_layout Step0_drag "$g" 2 "$MAP_PKG" 1'
+          - 'local before=$LAST_LAYOUT'
+      - action: 'Step 1: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step1'
+        checks:
+          - 'expect_full Step1 S2'
+      - action: 'Step 2: Tap Show SystemBars -> FS app 2-Cell, Map 1-Cell as before'
+        run:
+          - 'show_bars Step2'
+        checks:
+          - 'expect_same_layout Step2 "$before"'
+      - action: 'Step 3: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step3_hide'
+        checks:
+          - 'expect_full Step3_hide S2'
+      - action: 'Step 3: Open App 2 ($a2) -> App 2 replaces FS app (2-Cell)'
+        run:
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step3 "$a2" 2 "$MAP_PKG" 1'
+      - action: 'Step 4: Open FS app'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_full Step4 S2'
+      - action: 'Step 5: Open Map HK -> exit full screen, FS app 2-Cell'
+        run:
+          - 'launch "$MAP_PKG"'
+        checks:
+          - 'expect_layout Step5 "$g" 2 "$MAP_PKG" 1'
+      - action: 'Step 6: Drag Window bar - FS app 1-Cell, Map 2-Cell'
+        run:
+          - 'swipe_window_bar toward_other "$g"'
+        checks:
+          - 'expect_layout Step6 "$g" 1 "$MAP_PKG" 2'
+      - action: 'Step 7: Open FS app'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_full Step7 S2'
+      - action: 'Step 8: Tap Show SystemBars -> FS app 1-Cell, Map 2-Cell'
+        run:
+          - 'show_bars Step8'
+        checks:
+          - 'expect_layout Step8 "$g" 1 "$MAP_PKG" 2'
+
+  # 1.0.76: S1S2 - full screen, then Android Auto; FS app 1-Cell and 2-Cell
+  - id: TC_W_1.0.76
+    arg: W_1.0.76
+    platform: W
+    drive: LHD/RHD
+    requires: [guide_pkg, aa]
+    needs: [s1s2, dev_mode]
+    setup:
+      - 'precondition 1'
+      - 'local g="$GUIDE_PKG"'
+    steps:
+      - action: 'Pre: Map 2-Cell + FS app 1-Cell'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_layout Step0 "$MAP_PKG" 2 "$g" 1'
+          - 'local before=$LAST_LAYOUT'
+      - action: 'Step 1: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step1'
+        checks:
+          - 'expect_full Step1 S1S2'
+      - action: 'Step 2: Open AA -> AA full S2, no Window bar'
+        run:
+          - 'launch "$AA"'
+        checks:
+          - 'expect_aa Step2'
+      - action: 'Step 3: Open FS app'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_full Step3 S1S2'
+      - action: 'Step 4: Tap Show SystemBars -> previous layout'
+        run:
+          - 'show_bars Step4'
+        checks:
+          - 'expect_same_layout Step4 "$before"'
+      - action: 'Step 5: Drag Window bar - FS app 2-Cell'
+        run:
+          - 'swipe_window_bar toward_map "$g"'
+        checks:
+          - 'expect_layout Step5_drag "$MAP_PKG" 1 "$g" 2'
+      - action: 'Step 5: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step5'
+        checks:
+          - 'expect_full Step5 S1S2'
+      - action: 'Step 6: Open AA -> AA full S2, no Window bar'
+        run:
+          - 'launch "$AA"'
+        checks:
+          - 'expect_aa Step6'
+      - action: 'Step 7: Open FS app'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_full Step7 S1S2'
+      - action: 'Step 8: Tap Show SystemBars -> FS app 2-Cell, Map 1-Cell'
+        run:
+          - 'show_bars Step8'
+        checks:
+          - 'expect_layout Step8 "$MAP_PKG" 1 "$g" 2'
+
+  # 1.0.77: safety mode popup (EV) - Android Auto, then the FS app asks for full screen; Cancel -> full screen S2
+  - id: TC_W_1.0.77
+    arg: W_1.0.77
+    platform: W
+    drive: LHD/RHD
+    requires: [guide_pkg, aa]
+    needs: [s1s2, safety_popup, dev_mode]
+    setup:
+      - 'precondition 0'
+      - 'local g="$GUIDE_PKG"'
+    steps:
+      - action: 'Pre: Map 2-Cell + FS app 1-Cell'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_layout Step0 "$MAP_PKG" 2 "$g" 1'
+          - 'local before=$LAST_LAYOUT'
+      - action: 'Step 1: Open AA -> AA full S2, no Window bar'
+        run:
+          - 'launch "$AA"'
+        checks:
+          - 'expect_aa Step1'
+      - action: 'Step 2: From AA, open FS app and tap Hide SystemBars -> safety mode popup'
+        run:
+          - 'launch "$GUIDE_PKG"'
+          - 'hide_bars Step2'
+        checks:
+          - 'expect_popup Step2'
+      - action: 'Step 3: Open AA -> AA full S2, no Window bar'
+        run:
+          - 'launch "$AA"'
+        checks:
+          - 'expect_aa Step3'
+      - action: 'Step 4: Open FS app -> safety mode popup'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_popup Step4'
+      - action: 'Step 5: Tap Cancel -> full screen S2'
+        run:
+          - 'if tap_node ''id/btn_cancel$'' cancel; then sleep 2; expect_full Step5 S2; else record Step5 FAIL "$(msg tc.no_cancel)"; fi'
+      - action: 'Step 6: Tap Show SystemBars -> previous layout'
+        run:
+          - 'show_bars Step6'
+        checks:
+          - 'expect_same_layout Step6 "$before"'
+    cleanup:
+      - 'vhal $P_SAFETY 0 1'
+
+  # 1.0.78: S2 - swap between two full screen apps A (Guide) and B (VDC), App 3, Window bar
+  - id: TC_W_1.0.78
+    arg: W_1.0.78
+    platform: W
+    drive: LHD/RHD
+    requires: [guide_pkg, vdc, ax1]
+    needs: [s1s2, touch]
+    setup:
+      - 'precondition 1 off'
+      - 'local g="$GUIDE_PKG" b="$VDC_PKG" app3="${AX1%%/*}"'
+    steps:
+      - action: 'Pre: Map 2-Cell + A 1-Cell'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_layout Step0 "$MAP_PKG" 2 "$g" 1'
+      - action: 'Step 1: Open A, tap Hide SystemBars'
+        run:
+          - 'hide_bars Step1'
+        checks:
+          - 'expect_full Step1 S2'
+      - action: 'Step 2: Open B -> B replaces A'
+        run:
+          - 'launch "$VDC_PKG"'
+        checks:
+          - 'expect_layout Step2_open "$MAP_PKG" 2 "$b" 1'
+      - action: 'Step 2: B - tap Enter'
+        run:
+          - 'vdc_enter Step2'
+        checks:
+          - 'expect_full Step2 S2 "$b"'
+      - action: 'Step 3: Open A'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_full Step3 S2'
+      - action: 'Step 4: Open B'
+        run:
+          - 'launch "$VDC_PKG"'
+        checks:
+          - 'expect_full Step4 S2 "$b"'
+      - action: 'Step 5: Open App 3 ($app3) -> exit full screen, App 3 replaces B (1-Cell)'
+        run:
+          - 'launch "$AX1"'
+        checks:
+          - 'expect_layout Step5 "$MAP_PKG" 2 "$app3" 1'
+      - action: 'Step 6: 3-finger swipe to swap Map and App 3'
+        run:
+          - 'sl_swap3 "$app3"'
+        checks:
+          - 'expect_layout Step6 "$app3" 1 "$MAP_PKG" 2'
+      - action: 'Step 7: Open A'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_full Step7 S2'
+      - action: 'Step 8: Tap Show SystemBars -> A 1-Cell (driver side), Map 2-Cell'
+        run:
+          - 'show_bars Step8'
+        checks:
+          - 'expect_layout Step8 "$g" 1 "$MAP_PKG" 2'
+      - action: 'Step 9: Tap Window bar -> Map 2-Cell (driver side), A 1-Cell'
+        run:
+          - 'tap_wbar "$g"'
+        checks:
+          - 'expect_layout Step9 "$MAP_PKG" 2 "$g" 1'
+
+  # 1.0.79: S1S2 - full screen, then Map (open, resize, swap), App 2 swiped down
+  - id: TC_W_1.0.79
+    arg: W_1.0.79
+    platform: W
+    drive: LHD/RHD
+    requires: [guide_pkg, ax2]
+    needs: [s1s2, dev_mode, touch]
+    setup:
+      - 'precondition 1'
+      - 'local g="$GUIDE_PKG" a2="${AX2%%/*}"'
+    steps:
+      - action: 'Pre: Map 2-Cell + FS app 1-Cell'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_layout Step0 "$MAP_PKG" 2 "$g" 1'
+          - 'local before=$LAST_LAYOUT'
+      - action: 'Step 1: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step1'
+        checks:
+          - 'expect_full Step1 S1S2'
+      - action: 'Step 2: Open Map -> exit full screen, previous layout'
+        run:
+          - 'launch "$MAP_PKG"'
+        checks:
+          - 'expect_same_layout Step2 "$before"'
+      - action: 'Step 3: Open FS app'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_full Step3 S1S2'
+      - action: 'Step 4: Open Map -> exit full screen, previous layout'
+        run:
+          - 'launch "$MAP_PKG"'
+        checks:
+          - 'expect_same_layout Step4 "$before"'
+      - action: 'Step 5: Drag Window bar - Map 1-Cell, FS app 2-Cell'
+        run:
+          - 'swipe_window_bar toward_map "$g"'
+        checks:
+          - 'expect_layout Step5 "$MAP_PKG" 1 "$g" 2'
+      - action: 'Step 6: Open FS app'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_full Step6 S1S2'
+      - action: 'Step 7: Tap Show SystemBars -> FS app 2-Cell, Map 1-Cell'
+        run:
+          - 'show_bars Step7'
+        checks:
+          - 'expect_layout Step7 "$MAP_PKG" 1 "$g" 2'
+      - action: 'Step 8: Drag Window bar - Map 2-Cell, FS app 1-Cell'
+        run:
+          - 'swipe_window_bar toward_other "$g"'
+        checks:
+          - 'expect_layout Step8_drag "$MAP_PKG" 2 "$g" 1'
+      - action: 'Step 8: 3-finger swipe to swap - FS app on the driver side'
+        run:
+          - 'sl_swap3 "$g"'
+        checks:
+          - 'expect_layout Step8_swap "$g" 1 "$MAP_PKG" 2'
+          - 'local sw=$LAST_LAYOUT'
+      - action: 'Step 8: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step8_hide'
+        checks:
+          - 'expect_full Step8_hide S1S2'
+      - action: 'Step 8: Open Map'
+        run:
+          - 'launch "$MAP_PKG"'
+        checks:
+          - 'expect_same_layout Step8_map "$sw"'
+      - action: 'Step 8: Open FS app'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_full Step8 S1S2'
+      - action: 'Step 9: Tap Show SystemBars -> FS app 1-Cell (driver side), Map 2-Cell'
+        run:
+          - 'show_bars Step9'
+        checks:
+          - 'expect_same_layout Step9 "$sw"'
+      - action: 'Step 10: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step10_hide'
+        checks:
+          - 'expect_full Step10_hide S1S2'
+      - action: 'Step 10: Open Map'
+        run:
+          - 'launch "$MAP_PKG"'
+        checks:
+          - 'expect_same_layout Step10_map "$sw"'
+      - action: 'Step 10: Open App 2 ($a2)'
+        run:
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step10_app2 "$a2" 1 "$MAP_PKG" 2'
+      - action: 'Step 10: 3-finger swipe down App 2 -> FS app full screen S1S2 by itself'
+        run:
+          - 'swipe3_down "$a2"'
+        checks:
+          - 'expect_full Step10 S1S2'
+
+  # 1.0.80: S1S2 - full screen, then other apps: double tap (resize), swap, 3-finger swipe down
+  - id: TC_W_1.0.80
+    arg: W_1.0.80
+    platform: W
+    drive: LHD/RHD
+    requires: [guide_pkg, ax1, ax2, lapp]
+    needs: [s1s2, dev_mode, touch]
+    setup:
+      - 'precondition 1'
+      - 'local g="$GUIDE_PKG" a2="${AX2%%/*}" a3="${AX1%%/*}" l="${LAPP%%/*}"'
+    steps:
+      - action: 'Pre: Map 2-Cell + FS app 1-Cell'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_layout Step0 "$MAP_PKG" 2 "$g" 1'
+      - action: 'Step 1: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step1'
+        checks:
+          - 'expect_full Step1 S1S2'
+      - action: 'Step 2: Open App 2 ($a2) -> exit full screen, App 2 replaces FS app (1-Cell)'
+        run:
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 2 "$a2" 1'
+      - action: 'Step 3: Double tap App 2 -> App 2 2-Cell, Map 1-Cell'
+        run:
+          - 'dtap3 "$a2"'
+          - 'sleep 3'
+        checks:
+          - 'expect_layout Step3 "$MAP_PKG" 1 "$a2" 2'
+      - action: 'Step 4: 3-finger swipe down App 2 -> FS app full screen S1S2'
+        run:
+          - 'swipe3_down "$a2"'
+        checks:
+          - 'expect_full Step4 S1S2'
+      - action: 'Step 5: Tap Show SystemBars -> FS app 2-Cell, Map 1-Cell'
+        run:
+          - 'show_bars Step5'
+        checks:
+          - 'expect_layout Step5 "$MAP_PKG" 1 "$g" 2'
+      - action: 'Step 6: Drag Window bar - Map 2-Cell, FS app 1-Cell'
+        run:
+          - 'swipe_window_bar toward_other "$g"'
+        checks:
+          - 'expect_layout Step6_drag "$MAP_PKG" 2 "$g" 1'
+      - action: 'Step 6: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step6'
+        checks:
+          - 'expect_full Step6 S1S2'
+      - action: 'Step 7: Open App 3 ($a3) -> exit full screen, App 3 replaces FS app'
+        run:
+          - 'launch "$AX1"'
+        checks:
+          - 'expect_layout Step7 "$MAP_PKG" 2 "$a3" 1'
+      - action: 'Step 8: 3-finger swipe to swap App 3 and Map'
+        run:
+          - 'sl_swap3 "$a3"'
+        checks:
+          - 'expect_layout Step8 "$a3" 1 "$MAP_PKG" 2'
+      - action: 'Step 9: Open FS app'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_full Step9 S1S2'
+      - action: 'Step 10: Tap Show SystemBars -> FS app at the swapped position (1-Cell), Map 2-Cell'
+        run:
+          - 'show_bars Step10'
+        checks:
+          - 'expect_layout Step10 "$g" 1 "$MAP_PKG" 2'
+          - 'local l10=$LAST_LAYOUT'
+      - action: 'Step 11: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step11_hide'
+        checks:
+          - 'expect_full Step11_hide S1S2'
+      - action: 'Step 11: Open Landscape-only app ($l) -> L-only app 2-Cell, Map 1-Cell'
+        run:
+          - 'launch "$LAPP"'
+        checks:
+          - 'expect_pair Step11 "$l" 2 "$MAP_PKG" 1'
+      - action: 'Step 12: 3-finger swipe down Landscape-only app -> FS app full screen S1S2'
+        run:
+          - 'swipe3_down "$l"'
+        checks:
+          - 'expect_full Step12 S1S2'
+      - action: 'Step 13: Tap Show SystemBars -> layout before the Landscape-only app'
+        run:
+          - 'show_bars Step13'
+        checks:
+          - 'expect_same_layout Step13 "$l10"'
+
+  # 1.0.81: S1S2 - spam Hide / Show SystemBars, spam Map HK + FS app
+  - id: TC_W_1.0.81
+    arg: W_1.0.81
+    platform: W
+    drive: LHD/RHD
+    requires: [guide_pkg]
+    needs: [s1s2, dev_mode]
+    setup:
+      - 'precondition 1'
+      - 'local g="$GUIDE_PKG"'
+    steps:
+      - action: 'Pre: Map 2-Cell + FS app 1-Cell'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_layout Step0 "$MAP_PKG" 2 "$g" 1'
+          - 'local before=$LAST_LAYOUT'
+      - action: 'Step 1: Spam Hide / Show SystemBars $SPAM_ROUNDS times -> full screen S1S2 / previous layout each time'
+        run:
+          - |-
+              local i; for i in $(seq 1 "$SPAM_ROUNDS"); do
+                log "  Round $i/$SPAM_ROUNDS"
+                hide_bars "Step1.$i" || break
+                expect_full "Step1.$i.hide" S1S2
+                show_bars "Step1.$i" || break
+                expect_same_layout "Step1.$i" "$before"
+              done
+      - action: 'Step 2: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step2_hide'
+        checks:
+          - 'expect_full Step2_hide S1S2'
+      - action: 'Step 2: Spam open Map HK and FS app $SPAM_ROUNDS times -> FS app full screen S1S2 each time'
+        run:
+          - |-
+              local i; for i in $(seq 1 "$SPAM_ROUNDS"); do
+                log "  Round $i/$SPAM_ROUNDS"
+                launch "$MAP_PKG"; launch "$GUIDE_PKG"
+                expect_full "Step2.$i" S1S2
+              done
+      - action: 'Step 3: Tap Show SystemBars -> previous layout'
+        run:
+          - 'show_bars Step3'
+        checks:
+          - 'expect_same_layout Step3 "$before"'
+
+  # 1.0.82: S1S2 - spam Android Auto + FS app
+  - id: TC_W_1.0.82
+    arg: W_1.0.82
+    platform: W
+    drive: LHD/RHD
+    requires: [guide_pkg, aa]
+    needs: [s1s2, dev_mode]
+    setup:
+      - 'precondition 1'
+      - 'local g="$GUIDE_PKG"'
+    steps:
+      - action: 'Pre: Map 2-Cell + FS app 1-Cell'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_layout Step0 "$MAP_PKG" 2 "$g" 1'
+          - 'local before=$LAST_LAYOUT'
+      - action: 'Step 1: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step1'
+        checks:
+          - 'expect_full Step1 S1S2'
+      - action: 'Step 2: Spam open AA and FS app $SPAM_ROUNDS times -> AA full S2, FS app full screen S1S2 each time'
+        run:
+          - |-
+              local i; for i in $(seq 1 "$SPAM_ROUNDS"); do
+                log "  Round $i/$SPAM_ROUNDS"
+                launch "$AA"; expect_aa "Step2.$i.aa"
+                launch "$GUIDE_PKG"; expect_full "Step2.$i" S1S2
+              done
+      - action: 'Step 3: Tap Show SystemBars -> previous layout'
+        run:
+          - 'show_bars Step3'
+        checks:
+          - 'expect_same_layout Step3 "$before"'
+
+  # 1.0.83: safety mode popup (EV) - spam Android Auto + FS app; Cancel -> full screen S2
+  - id: TC_W_1.0.83
+    arg: W_1.0.83
+    platform: W
+    drive: LHD/RHD
+    requires: [guide_pkg, aa]
+    needs: [s1s2, safety_popup, dev_mode]
+    setup:
+      - 'precondition 0'
+      - 'local g="$GUIDE_PKG" n=5'
+    steps:
+      - action: 'Pre: Map 2-Cell + FS app 1-Cell'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_layout Step0 "$MAP_PKG" 2 "$g" 1'
+          - 'local before=$LAST_LAYOUT'
+      - action: 'Step 1: Tap Hide SystemBars -> safety mode popup'
+        run:
+          - 'hide_bars Step1'
+        checks:
+          - 'expect_popup Step1'
+      - action: 'Step 2: Spam open AA and FS app $n times -> popup each time'
+        run:
+          - |-
+              local i; for i in $(seq 1 "$n"); do
+                log "  Round $i/$n"
+                launch "$AA"; launch "$GUIDE_PKG"
+                expect_popup "Step2.$i"
+              done
+      - action: 'Step 3: Tap Cancel -> full screen S2'
+        run:
+          - 'if tap_node ''id/btn_cancel$'' cancel; then sleep 2; expect_full Step3 S2; else record Step3 FAIL "$(msg tc.no_cancel)"; fi'
+      - action: 'Step 4: Tap Show SystemBars -> previous layout'
+        run:
+          - 'show_bars Step4'
+        checks:
+          - 'expect_same_layout Step4 "$before"'
+    cleanup:
+      - 'vhal $P_SAFETY 0 1'
+
+  # 1.0.84: S2 - spam swap between A (Guide) and B (VDC); every 3 rounds App 3 then A or B
+  - id: TC_W_1.0.84
+    arg: W_1.0.84
+    platform: W
+    drive: LHD/RHD
+    requires: [guide_pkg, vdc, ax1]
+    needs: [s1s2]
+    setup:
+      - 'precondition 1 off'
+      - 'local g="$GUIDE_PKG" b="$VDC_PKG" a3="${AX1%%/*}"'
+    steps:
+      - action: 'Pre: Map 2-Cell + A 1-Cell'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_layout Step0 "$MAP_PKG" 2 "$g" 1'
+          - 'local before=$LAST_LAYOUT'
+      - action: 'Pre: A in Hide state'
+        run:
+          - 'hide_bars Step0a'
+        checks:
+          - 'expect_full Step0a S2'
+      - action: 'Pre: B in Hide state (open B, tap Enter)'
+        run:
+          - 'launch "$VDC_PKG"'
+          - 'vdc_enter Step0b'
+        checks:
+          - 'expect_full Step0b S2 "$b"'
+      - action: 'Step 1-2: Spam open A and B $SPAM_ROUNDS times, every 3 rounds open App 3 ($a3) then A or B'
+        run:
+          - |-
+              local i; for i in $(seq 1 "$SPAM_ROUNDS"); do
+                log "  Round $i/$SPAM_ROUNDS"
+                launch "$GUIDE_PKG"; expect_full "Step1.$i.A" S2
+                launch "$VDC_PKG"; expect_full "Step1.$i.B" S2 "$b"
+                if [ $((i % 3)) = 0 ]; then
+                  launch "$AX1"; expect_layout "Step1.$i.app3" "$MAP_PKG" 2 "$a3" 1
+                  if [ $((i % 2)) = 1 ]; then launch "$GUIDE_PKG"; expect_full "Step1.$i.reopen" S2
+                  else launch "$VDC_PKG"; expect_full "Step1.$i.reopen" S2 "$b"; fi
+                fi
+              done
+      - action: 'Step 1-2: Open A'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_full Step1_2_end S2'
+      - action: 'Step 3: Tap Show SystemBars -> previous layout'
+        run:
+          - 'show_bars Step3'
+        checks:
+          - 'expect_same_layout Step3 "$before"'
+
+  # 1.0.85: S1S2 - spam other apps, resize, swap, swipe down; FS app is back in full screen after each swipe down
+  - id: TC_W_1.0.85
+    arg: W_1.0.85
+    platform: W
+    drive: LHD/RHD
+    requires: [guide_pkg, ax1, ax2, lapp]
+    needs: [s1s2, dev_mode, touch]
+    setup:
+      - 'precondition 1'
+      - 'local g="$GUIDE_PKG" a2="${AX2%%/*}" a3="${AX1%%/*}" l="${LAPP%%/*}"'
+    steps:
+      - action: 'Pre: Map 2-Cell + FS app 1-Cell'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_layout Step0 "$MAP_PKG" 2 "$g" 1'
+      - action: 'Pre: FS app in Hide state'
+        run:
+          - 'hide_bars Step0a'
+        checks:
+          - 'expect_full Step0a S1S2'
+      - action: 'Step 1: Repeat $SPAM_ROUNDS rounds - App 2 double tap + swipe down, App 3 swap + swipe down, L-only app swipe down'
+        run:
+          - |-
+              local i; for i in $(seq 1 "$SPAM_ROUNDS"); do
+                log "  Round $i/$SPAM_ROUNDS: open App 2 ($a2), double tap, 3 fingers swipe down"
+                launch "$AX2"; dtap3 "$a2"; sleep 3; swipe3_down "$a2"
+                expect_full "Step1.$i.a" S1S2
+                log "  Round $i/$SPAM_ROUNDS: open App 3 ($a3), 3 fingers swipe to swap, swipe down"
+                launch "$AX1"; sl_swap3 "$a3"; swipe3_down "$a3"
+                expect_full "Step1.$i.b" S1S2
+                log "  Round $i/$SPAM_ROUNDS: open Landscape-only app ($l), swipe down"
+                launch "$LAPP"; swipe3_down "$l"
+                expect_full "Step1.$i.c" S1S2
+              done
+      - action: 'Step 2: Tap Show SystemBars -> layout of the last change'
+        run:
+          - 'show_bars Step2'
+        checks:
+          - 'expect_shown Step2 "$g"'
+          - 'expect_now Step2_layout'
+
+  # 1.0.86: webOS - enter / exit full screen with Map HK, App 2 and a landscape-only app, then tap Window bar
+  - id: TC_W_1.0.86
+    arg: W_1.0.86
+    platform: W
+    drive: LHD/RHD
+    requires: [webos, app1, ax2, lapp]
+    needs: [s1s2, dev_mode]
+    setup:
+      - 'precondition 1'
+      - 'local w="${WEBOS%%/*}" a1="${APP1%%/*}" a2="${AX2%%/*}" l="${LAPP%%/*}"'
+    steps:
+      - action: 'Pre: Map 2-Cell + App 1 1-Cell'
+        checks:
+          - 'expect_layout Step0 "$MAP_PKG" 2 "$a1" 1'
+          - 'local before=$LAST_LAYOUT'
+      - action: 'Step 1: Open webOS'
+        run:
+          - 'launch "$WEBOS"'
+        checks:
+          - 'expect_full Step1 S1S2 "$w"'
+      - action: 'Step 2: Open Map HK -> layout before webOS'
+        run:
+          - 'launch "$MAP_PKG"'
+        checks:
+          - 'expect_same_layout Step2 "$before"'
+      - action: 'Step 3: Open webOS'
+        run:
+          - 'launch "$WEBOS"'
+        checks:
+          - 'expect_full Step3 S1S2 "$w"'
+      - action: 'Step 4: Open App 2 ($a2) -> App 2 replaces App 1 (1-Cell), Map 2-Cell'
+        run:
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step4 "$MAP_PKG" 2 "$a2" 1'
+      - action: 'Step 5: Open webOS'
+        run:
+          - 'launch "$WEBOS"'
+        checks:
+          - 'expect_full Step5 S1S2 "$w"'
+      - action: 'Step 6: Open Landscape-only app ($l) -> L-only app 2-Cell, Map 1-Cell'
+        run:
+          - 'launch "$LAPP"'
+        checks:
+          - 'expect_layout Step6 "$MAP_PKG" 1 "$l" 2'
+          - 'local l6=$LAST_LAYOUT'
+      - action: 'Step 7: Open webOS'
+        run:
+          - 'launch "$WEBOS"'
+        checks:
+          - 'expect_full Step7 S1S2 "$w"'
+      - action: 'Step 8: Open Map HK -> layout before webOS (L-only app 2-Cell, Map 1-Cell)'
+        run:
+          - 'launch "$MAP_PKG"'
+        checks:
+          - 'expect_same_layout Step8 "$l6"'
+      - action: 'Step 9: Tap Window bar -> L-only app and Map swap position'
+        run:
+          - 'tap_wbar "$l"'
+        checks:
+          - 'expect_layout Step9 "$l" 2 "$MAP_PKG" 1'
+
+  # 1.0.87: webOS - other apps, swap, swipe down (webOS is not in the hidden stack: it never comes back by itself)
+  - id: TC_W_1.0.87
+    arg: W_1.0.87
+    platform: W
+    drive: LHD/RHD
+    requires: [webos, app1, ax1, ax2, lapp]
+    needs: [s1s2, dev_mode, touch]
+    setup:
+      - 'precondition 1'
+      - 'local w="${WEBOS%%/*}" a1="${APP1%%/*}" a2="${AX2%%/*}" a3="${AX1%%/*}" l="${LAPP%%/*}"'
+    steps:
+      - action: 'Pre: Map 2-Cell + App 1 1-Cell'
+        checks:
+          - 'expect_layout Step0 "$MAP_PKG" 2 "$a1" 1'
+      - action: 'Step 1: Open webOS'
+        run:
+          - 'launch "$WEBOS"'
+        checks:
+          - 'expect_full Step1 S1S2 "$w"'
+      - action: 'Step 2: Open App 2 ($a2) -> App 2 replaces App 1 (1-Cell)'
+        run:
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 2 "$a2" 1'
+      - action: 'Step 3: 3-finger swipe down App 2 -> App 1 1-Cell, Map 2-Cell, webOS does not reopen'
+        run:
+          - 'swipe3_down "$a2"'
+        checks:
+          - 'expect_layout Step3 "$MAP_PKG" 2 "$a1" 1'
+      - action: 'Step 4: Open webOS'
+        run:
+          - 'launch "$WEBOS"'
+        checks:
+          - 'expect_full Step4 S1S2 "$w"'
+      - action: 'Step 5: Open App 3 ($a3) -> App 3 replaces App 1 (1-Cell)'
+        run:
+          - 'launch "$AX1"'
+        checks:
+          - 'expect_layout Step5 "$MAP_PKG" 2 "$a3" 1'
+      - action: 'Step 6: 3-finger swipe to swap App 3 and Map'
+        run:
+          - 'sl_swap3 "$a3"'
+        checks:
+          - 'expect_layout Step6 "$a3" 1 "$MAP_PKG" 2'
+          - 'local sw=$LAST_LAYOUT'
+      - action: 'Step 7: Open webOS'
+        run:
+          - 'launch "$WEBOS"'
+        checks:
+          - 'expect_full Step7 S1S2 "$w"'
+      - action: 'Step 8: Open Landscape-only app ($l) -> L-only app 2-Cell, Map 1-Cell'
+        run:
+          - 'launch "$LAPP"'
+        checks:
+          - 'expect_pair Step8 "$l" 2 "$MAP_PKG" 1'
+      - action: 'Step 9: 3-finger swipe down Landscape-only app -> swapped layout (App 3 1-Cell, Map 2-Cell), webOS does not reopen'
+        run:
+          - 'swipe3_down "$l"'
+        checks:
+          - 'expect_same_layout Step9 "$sw"'
+
+  # 1.0.88: webOS and the FS app (HSG) - swap between the two full screen apps
+  - id: TC_W_1.0.88
+    arg: W_1.0.88
+    platform: W
+    drive: LHD/RHD
+    requires: [webos, guide_pkg, app1, ax1]
+    needs: [s1s2, dev_mode, touch]
+    setup:
+      - 'precondition 1'
+      - 'local w="${WEBOS%%/*}" g="$GUIDE_PKG" a1="${APP1%%/*}" a3="${AX1%%/*}"'
+    steps:
+      - action: 'Pre: Map 2-Cell + App 1 1-Cell'
+        checks:
+          - 'expect_layout Step0 "$MAP_PKG" 2 "$a1" 1'
+      - action: 'Step 1: Open webOS'
+        run:
+          - 'launch "$WEBOS"'
+        checks:
+          - 'expect_full Step1 S1S2 "$w"'
+      - action: 'Step 2: Open HSG'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_layout Step2_open "$MAP_PKG" 2 "$g" 1'
+      - action: 'Step 2: HSG - tap Hide SystemBars'
+        run:
+          - 'hide_bars Step2'
+        checks:
+          - 'expect_full Step2 S1S2'
+      - action: 'Step 3: Open webOS'
+        run:
+          - 'launch "$WEBOS"'
+        checks:
+          - 'expect_full Step3 S1S2 "$w"'
+      - action: 'Step 4: Open HSG'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_full Step4 S1S2'
+      - action: 'Step 5: Open App 3 ($a3) -> exit full screen, App 3 replaces HSG (1-Cell)'
+        run:
+          - 'launch "$AX1"'
+        checks:
+          - 'expect_layout Step5 "$MAP_PKG" 2 "$a3" 1'
+      - action: 'Step 6: 3-finger swipe to swap Map and App 3'
+        run:
+          - 'sl_swap3 "$a3"'
+        checks:
+          - 'expect_layout Step6 "$a3" 1 "$MAP_PKG" 2'
+          - 'local sw=$LAST_LAYOUT'
+      - action: 'Step 7: Open webOS'
+        run:
+          - 'launch "$WEBOS"'
+        checks:
+          - 'expect_full Step7 S1S2 "$w"'
+      - action: 'Step 8: Open Map HK -> swapped layout'
+        run:
+          - 'launch "$MAP_PKG"'
+        checks:
+          - 'expect_same_layout Step8 "$sw"'
+      - action: 'Step 9: Tap Window bar -> Map 2-Cell (driver side), App 3 1-Cell'
+        run:
+          - 'tap_wbar "$a3"'
+        checks:
+          - 'expect_layout Step9 "$MAP_PKG" 2 "$a3" 1'
+
+  # 1.0.89: webOS, then Android Auto
+  - id: TC_W_1.0.89
+    arg: W_1.0.89
+    platform: W
+    drive: LHD/RHD
+    requires: [webos, aa, app1]
+    needs: [s1s2, dev_mode]
+    setup:
+      - 'precondition 1'
+      - 'local w="${WEBOS%%/*}" a1="${APP1%%/*}"'
+    steps:
+      - action: 'Pre: Map 2-Cell + App 1 1-Cell'
+        checks:
+          - 'expect_layout Step0 "$MAP_PKG" 2 "$a1" 1'
+          - 'local before=$LAST_LAYOUT'
+      - action: 'Step 1: Open webOS'
+        run:
+          - 'launch "$WEBOS"'
+        checks:
+          - 'expect_full Step1 S1S2 "$w"'
+      - action: 'Step 2: Open AA -> AA full S2, no Window bar'
+        run:
+          - 'launch "$AA"'
+        checks:
+          - 'expect_aa Step2'
+      - action: 'Step 3: Open webOS'
+        run:
+          - 'launch "$WEBOS"'
+        checks:
+          - 'expect_full Step3 S1S2 "$w"'
+      - action: 'Step 4: Open Map HK -> layout before webOS'
+        run:
+          - 'launch "$MAP_PKG"'
+        checks:
+          - 'expect_same_layout Step4 "$before"'
+
+  # 1.0.90: webOS - spam webOS + Map HK
+  - id: TC_W_1.0.90
+    arg: W_1.0.90
+    platform: W
+    drive: LHD/RHD
+    requires: [webos, app1]
+    needs: [s1s2, dev_mode]
+    setup:
+      - 'precondition 1'
+      - 'local w="${WEBOS%%/*}" a1="${APP1%%/*}"'
+    steps:
+      - action: 'Pre: Map 2-Cell + App 1 1-Cell'
+        checks:
+          - 'expect_layout Step0 "$MAP_PKG" 2 "$a1" 1'
+          - 'local before=$LAST_LAYOUT'
+      - action: 'Step 1: Spam open webOS and Map HK $SPAM_ROUNDS times -> webOS full screen, Map back to the layout before webOS'
+        run:
+          - |-
+              local i; for i in $(seq 1 "$SPAM_ROUNDS"); do
+                log "  Round $i/$SPAM_ROUNDS"
+                launch "$WEBOS"; expect_full "Step1.$i.webos" S1S2 "$w"
+                launch "$MAP_PKG"; expect_same_layout "Step1.$i" "$before"
+              done
+      - action: 'Step 2: Open webOS'
+        run:
+          - 'launch "$WEBOS"'
+        checks:
+          - 'expect_full Step2 S1S2 "$w"'
+
+  # 1.0.91: webOS - spam Android Auto + webOS
+  - id: TC_W_1.0.91
+    arg: W_1.0.91
+    platform: W
+    drive: LHD/RHD
+    requires: [webos, aa, app1]
+    needs: [s1s2, dev_mode]
+    setup:
+      - 'precondition 1'
+      - 'local w="${WEBOS%%/*}" a1="${APP1%%/*}"'
+    steps:
+      - action: 'Pre: Map 2-Cell + App 1 1-Cell'
+        checks:
+          - 'expect_layout Step0 "$MAP_PKG" 2 "$a1" 1'
+          - 'local before=$LAST_LAYOUT'
+      - action: 'Step 1: Spam open AA and webOS $SPAM_ROUNDS times -> AA full S2, webOS full screen each time'
+        run:
+          - |-
+              local i; for i in $(seq 1 "$SPAM_ROUNDS"); do
+                log "  Round $i/$SPAM_ROUNDS"
+                launch "$AA"; expect_aa "Step1.$i.aa"
+                launch "$WEBOS"; expect_full "Step1.$i" S1S2 "$w"
+              done
+      - action: 'Step 2: Open Map HK -> layout before webOS'
+        run:
+          - 'launch "$MAP_PKG"'
+        checks:
+          - 'expect_same_layout Step2 "$before"'
+
+  # 1.0.92: webOS - spam other apps, swap, swipe down (webOS never comes back by itself)
+  - id: TC_W_1.0.92
+    arg: W_1.0.92
+    platform: W
+    drive: LHD/RHD
+    requires: [webos, app1, ax1, ax2, lapp]
+    needs: [s1s2, dev_mode, touch]
+    setup:
+      - 'precondition 1'
+      - 'local w="${WEBOS%%/*}" a1="${APP1%%/*}" a2="${AX2%%/*}" a3="${AX1%%/*}" l="${LAPP%%/*}"'
+    steps:
+      - action: 'Pre: Map 2-Cell + App 1 1-Cell'
+        checks:
+          - 'expect_layout Step0 "$MAP_PKG" 2 "$a1" 1'
+      - action: 'Step 1: Open webOS'
+        run:
+          - 'launch "$WEBOS"'
+        checks:
+          - 'expect_full Step1 S1S2 "$w"'
+      - action: 'Step 2: Repeat $SPAM_ROUNDS rounds - App 2 swipe down, App 3 swap + swipe down, L-only app swipe down'
+        run:
+          - |-
+              local i; for i in $(seq 1 "$SPAM_ROUNDS"); do
+                log "  Round $i/$SPAM_ROUNDS: open App 2 ($a2), 3 fingers swipe down"
+                launch "$AX2"; swipe3_down "$a2"; expect_now "Step2.$i.a"
+                log "  Round $i/$SPAM_ROUNDS: open App 3 ($a3), 3 fingers swipe to swap, swipe down"
+                launch "$AX1"; sl_swap3 "$a3"; swipe3_down "$a3"; expect_now "Step2.$i.b"
+                log "  Round $i/$SPAM_ROUNDS: open Landscape-only app ($l), swipe down"
+                launch "$LAPP"; swipe3_down "$l"; expect_now "Step2.$i.c"
+              done
+          - 'local last=$LAST_LAYOUT'
+      - action: 'Step 3: Open webOS'
+        run:
+          - 'launch "$WEBOS"'
+        checks:
+          - 'expect_full Step3 S1S2 "$w"'
+      - action: 'Step 4: Open Map HK -> layout of the last change'
+        run:
+          - 'launch "$MAP_PKG"'
+        checks:
+          - 'expect_same_layout Step4 "$last"'
+
+  # 1.0.93: webOS - resize App 1 / Map with a double tap, then full screen
+  - id: TC_W_1.0.93
+    arg: W_1.0.93
+    platform: W
+    drive: LHD/RHD
+    requires: [webos, app1]
+    needs: [s1s2, dev_mode, touch]
+    setup:
+      - 'precondition 1'
+      - 'local w="${WEBOS%%/*}" a1="${APP1%%/*}"'
+    steps:
+      - action: 'Pre: Map 2-Cell + App 1 1-Cell'
+        checks:
+          - 'expect_layout Step0 "$MAP_PKG" 2 "$a1" 1'
+      - action: 'Step 1: Double tap App 1 -> App 1 2-Cell, Map 1-Cell'
+        run:
+          - 'dtap3 "$a1"'
+          - 'sleep 3'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 1 "$a1" 2'
+          - 'local r1=$LAST_LAYOUT'
+      - action: 'Step 2: Open webOS'
+        run:
+          - 'launch "$WEBOS"'
+        checks:
+          - 'expect_full Step2 S1S2 "$w"'
+      - action: 'Step 3: Open Map HK -> resized layout (App 1 2-Cell, Map 1-Cell)'
+        run:
+          - 'launch "$MAP_PKG"'
+        checks:
+          - 'expect_same_layout Step3 "$r1"'
+      - action: 'Step 4: Double tap Map -> Map 2-Cell, App 1 1-Cell'
+        run:
+          - 'dtap3 "$MAP_PKG"'
+          - 'sleep 3'
+        checks:
+          - 'expect_layout Step4 "$MAP_PKG" 2 "$a1" 1'
+          - 'local r2=$LAST_LAYOUT'
+      - action: 'Step 5: Open webOS'
+        run:
+          - 'launch "$WEBOS"'
+        checks:
+          - 'expect_full Step5 S1S2 "$w"'
+      - action: 'Step 6: Open Map HK -> resized layout (Map 2-Cell, App 1 1-Cell)'
+        run:
+          - 'launch "$MAP_PKG"'
+        checks:
+          - 'expect_same_layout Step6 "$r2"'
+
+  # 1.0.94: webOS - Map 3-Cell (drag Window bar twice), tap Window bar, then full screen
+  - id: TC_W_1.0.94
+    arg: W_1.0.94
+    platform: W
+    drive: LHD/RHD
+    requires: [webos, app1, ax2]
+    needs: [s1s2, dev_mode]
+    setup:
+      - 'precondition 1'
+      - 'local w="${WEBOS%%/*}" a1="${APP1%%/*}" a2="${AX2%%/*}"'
+    steps:
+      - action: 'Pre: Map 2-Cell + portrait App 1 1-Cell'
+        checks:
+          - 'expect_layout Step0 "$MAP_PKG" 2 "$a1" 1'
+      - action: 'Step 1: Drag Window bar twice -> Map 3-Cell'
+        run:
+          - 'w_map3 "$a1"'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 3'
+      - action: 'Step 2: Tap Window bar -> back to Map 2-Cell + App 1 1-Cell'
+        run:
+          - 'tap_wbar'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 2 "$a1" 1'
+      - action: 'Step 3: Drag Window bar twice -> Map 3-Cell'
+        run:
+          - 'w_map3 "$a1"'
+        checks:
+          - 'expect_layout Step3 "$MAP_PKG" 3'
+      - action: 'Step 4: Open webOS'
+        run:
+          - 'launch "$WEBOS"'
+        checks:
+          - 'expect_full Step4 S1S2 "$w"'
+      - action: 'Step 5: Open Map HK -> Map 3-Cell'
+        run:
+          - 'launch "$MAP_PKG"'
+        checks:
+          - 'expect_layout Step5 "$MAP_PKG" 3'
+      - action: 'Step 6: Open webOS'
+        run:
+          - 'launch "$WEBOS"'
+        checks:
+          - 'expect_full Step6 S1S2 "$w"'
+      - action: 'Step 7: Open portrait App 2 ($a2) -> ratio before Map 3-Cell: Map 2-Cell, App 2 1-Cell'
+        run:
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step7 "$MAP_PKG" 2 "$a2" 1'
+      - action: 'Step 8: Tap Window bar -> App 2 and Map swap position'
+        run:
+          - 'tap_wbar "$a2"'
+        checks:
+          - 'expect_layout Step8 "$a2" 1 "$MAP_PKG" 2'
+          - 'local sw=$LAST_LAYOUT'
+      - action: 'Step 9: Open webOS'
+        run:
+          - 'launch "$WEBOS"'
+        checks:
+          - 'expect_full Step9 S1S2 "$w"'
+      - action: 'Step 10: Open Map HK -> swapped layout'
+        run:
+          - 'launch "$MAP_PKG"'
+        checks:
+          - 'expect_same_layout Step10 "$sw"'
+
+  # 1.0.95: webOS - Map 3-Cell (L-only app + double tap Map), tap Window bar, then full screen
+  - id: TC_W_1.0.95
+    arg: W_1.0.95
+    platform: W
+    drive: LHD/RHD
+    requires: [webos, app1, ax2, lapp]
+    needs: [s1s2, dev_mode, touch]
+    setup:
+      - 'precondition 1'
+      - 'local w="${WEBOS%%/*}" a1="${APP1%%/*}" a2="${AX2%%/*}" l="${LAPP%%/*}"'
+    steps:
+      - action: 'Pre: Map 2-Cell + portrait App 1 1-Cell (ratio before the L-only app)'
+        checks:
+          - 'expect_layout Step0 "$MAP_PKG" 2 "$a1" 1'
+      - action: 'Step 1: Open L-only app ($l) -> L-only app 2-Cell, Map 1-Cell'
+        run:
+          - 'launch "$LAPP"'
+        checks:
+          - 'expect_layout Step1 "$MAP_PKG" 1 "$l" 2'
+      - action: 'Step 2: Double tap Map -> Map 3-Cell'
+        run:
+          - 'dtap3 "$MAP_PKG"'
+          - 'sleep 3'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 3'
+      - action: 'Step 3: Tap Window bar -> back to L-only app 2-Cell, Map 1-Cell'
+        run:
+          - 'tap_wbar'
+        checks:
+          - 'expect_layout Step3 "$MAP_PKG" 1 "$l" 2'
+      - action: 'Step 4: Double tap Map again -> Map 3-Cell'
+        run:
+          - 'dtap3 "$MAP_PKG"'
+          - 'sleep 3'
+        checks:
+          - 'expect_layout Step4 "$MAP_PKG" 3'
+      - action: 'Step 5: Open webOS'
+        run:
+          - 'launch "$WEBOS"'
+        checks:
+          - 'expect_full Step5 S1S2 "$w"'
+      - action: 'Step 6: Open Map HK -> Map 3-Cell'
+        run:
+          - 'launch "$MAP_PKG"'
+        checks:
+          - 'expect_layout Step6 "$MAP_PKG" 3'
+      - action: 'Step 7: Open webOS'
+        run:
+          - 'launch "$WEBOS"'
+        checks:
+          - 'expect_full Step7 S1S2 "$w"'
+      - action: 'Step 8: Open portrait App 2 ($a2) -> ratio before the L-only app: Map 2-Cell, App 2 1-Cell'
+        run:
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step8 "$MAP_PKG" 2 "$a2" 1'
+
+  # 1.0.96: webOS - tap Window bar to swap, then full screen
+  - id: TC_W_1.0.96
+    arg: W_1.0.96
+    platform: W
+    drive: LHD/RHD
+    requires: [webos, app1, ax2]
+    needs: [s1s2, dev_mode]
+    setup:
+      - 'precondition 1'
+      - 'local w="${WEBOS%%/*}" a1="${APP1%%/*}" a2="${AX2%%/*}"'
+    steps:
+      - action: 'Pre: Map 2-Cell + App 1 1-Cell'
+        checks:
+          - 'expect_layout Step0 "$MAP_PKG" 2 "$a1" 1'
+      - action: 'Step 1: Tap Window bar -> App 1 (driver side), Map'
+        run:
+          - 'tap_wbar "$a1"'
+        checks:
+          - 'expect_layout Step1 "$a1" 1 "$MAP_PKG" 2'
+          - 'local sw=$LAST_LAYOUT'
+      - action: 'Step 2: Open webOS'
+        run:
+          - 'launch "$WEBOS"'
+        checks:
+          - 'expect_full Step2 S1S2 "$w"'
+      - action: 'Step 3: Open Map HK -> swapped layout'
+        run:
+          - 'launch "$MAP_PKG"'
+        checks:
+          - 'expect_same_layout Step3 "$sw"'
+      - action: 'Step 4: Tap Window bar -> Map 2-Cell (driver side), App 1 1-Cell'
+        run:
+          - 'tap_wbar "$a1"'
+        checks:
+          - 'expect_layout Step4 "$MAP_PKG" 2 "$a1" 1'
+      - action: 'Step 5: Open webOS'
+        run:
+          - 'launch "$WEBOS"'
+        checks:
+          - 'expect_full Step5 S1S2 "$w"'
+      - action: 'Step 6: Open App 2 ($a2) -> App 2 replaces App 1 (1-Cell), Map 2-Cell'
+        run:
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step6 "$MAP_PKG" 2 "$a2" 1'
 
   # 1.0.1 / 1.0.7: first boot -> Map landscape (2-Cell), no Window bar
   - id: TC_SL_1.0.1
@@ -2859,3 +4153,757 @@ test_cases:
           - 'log "  requestedOrientation=$(requested_orientation "${LAPP%%/*}")"'
         checks:
           - 'expect_layout Step3 "${LAPP%%/*}" 2'
+
+  # ---- Full screen (TC_SL_1.0.96 .. 1.0.107, Test Case HS for CSL 26May15 UX 2.1.8): enter / exit full screen while
+  # other apps, Navi, Android Auto, a 2nd full screen app and gestures are used, then the same flows spammed ----
+  # "FS app" / "A" = HomeScreenGuide ($GUIDE_PKG), "B" = VDC test app ($VDC, its own Enter / Exit buttons),
+  # "Map HK" (Map hard key) = launch "$MAP_PKG", "App 2" = $AX2, "App 3" = $APP1, "Landscape-only app" = $LAPP,
+  # "AA" = Android Auto ($AA, need not be connected). Setups: S1S2 = as TC_SL_1.0.13 (precondition 1), S2 = as
+  # TC_SL_1.0.18 (dev mode off), safety mode popup = as TC_SL_1.0.16 (precondition 0, EV).
+  # "Map 1 cell on the left, FS app on the right" of the TC = Map on the driver side (right side on RHD).
+  # Spam TCs repeat $SPAM_ROUNDS times (--spam-rounds, default 10).
+
+  # 1.0.96: S1S2 - enter / exit full screen with Map HK, App 2 and a landscape-only app
+  - id: TC_SL_1.0.96
+    arg: SL_1.0.96
+    platform: SL
+    drive: LHD/RHD
+    requires: [guide_pkg, ax2, lapp]
+    needs: [s1s2, dev_mode]
+    setup:
+      - 'precondition 1'
+      - 'local a2="${AX2%%/*}" l="${LAPP%%/*}"'
+    steps:
+      - action: 'Step 1: Open HomeScreenGuide - Map 1-Cell + FS app 1-Cell'
+        run:
+          - 'sl_open_guide Step1'
+          - 'local before=$LAST_LAYOUT'
+        checks:
+          - 'expect_wbar Step1 middle'
+      - action: 'Step 2: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step2'
+        checks:
+          - 'expect_full Step2 S1S2'
+      - action: 'Step 3: Tap Show SystemBars'
+        run:
+          - 'show_bars Step3'
+        checks:
+          - 'expect_same_layout Step3 "$before"'
+          - 'expect_wbar Step3 middle'
+      - action: 'Step 4: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step4_hide'
+        checks:
+          - 'expect_full Step4_hide S1S2'
+      - action: 'Step 4: Open Map HK -> exit full screen, previous layout'
+        run:
+          - 'launch "$MAP_PKG"'
+        checks:
+          - 'expect_same_layout Step4 "$before"'
+          - 'expect_wbar Step4 middle'
+      - action: 'Step 5: Open FS app'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_full Step5 S1S2'
+      - action: 'Step 6: Open App 2 ($a2) -> exit full screen, App 2 replaces FS app'
+        run:
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step6 "$MAP_PKG" 1 "$a2" 1'
+          - 'expect_wbar Step6 middle'
+      - action: 'Step 7: Open FS app'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_full Step7 S1S2'
+      - action: 'Step 8: Open Landscape-only app ($l) -> exit full screen, 2-Cell'
+        run:
+          - 'launch "$LAPP"'
+        checks:
+          - 'expect_layout Step8 "$l" 2'
+          - 'expect_wbar Step8 none'
+      - action: 'Step 9: Open FS app'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_full Step9 S1S2'
+      - action: 'Step 10: Tap Show SystemBars -> previous layout'
+        run:
+          - 'show_bars Step10'
+        checks:
+          - 'expect_same_layout Step10 "$before"'
+          - 'expect_wbar Step10 middle'
+
+  # 1.0.97: S2 (dev mode off) - FS app swapped to the driver side and 2-Cell, then App 2, Map HK, 1:1
+  - id: TC_SL_1.0.97
+    arg: SL_1.0.97
+    platform: SL
+    drive: LHD/RHD
+    requires: [guide_pkg, ax2]
+    needs: [s1s2, touch]
+    setup:
+      - 'precondition 1 off'
+      - 'local g="$GUIDE_PKG" a2="${AX2%%/*}"'
+    steps:
+      - action: 'Pre: Map 1-Cell + FS app 1-Cell'
+        run:
+          - 'sl_open_guide Step0'
+        checks:
+          - 'expect_wbar Step0 middle'
+      - action: 'Pre: 3-finger swipe to swap - FS app on the driver side'
+        run:
+          - 'sl_swap3 "$g"'
+        checks:
+          - 'expect_layout Step0_swap "$g" 1 "$MAP_PKG" 1'
+      - action: 'Pre: Drag Window bar - FS app 2-Cell'
+        run:
+          - 'swipe_window_bar toward_map "$g"'
+        checks:
+          - 'expect_layout Step0_drag "$g" 2'
+          - 'local before=$LAST_LAYOUT'
+      - action: 'Step 1: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step1'
+        checks:
+          - 'expect_full Step1 S2'
+      - action: 'Step 2: Tap Show SystemBars -> FS app 2-Cell as before'
+        run:
+          - 'show_bars Step2'
+        checks:
+          - 'expect_same_layout Step2 "$before"'
+          - 'expect_wbar Step2 edge "$(drv_side)"'
+      - action: 'Step 3: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step3_hide'
+        checks:
+          - 'expect_full Step3_hide S2'
+      - action: 'Step 3: Open App 2 ($a2) -> App 2 replaces FS app, 2-Cell'
+        run:
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step3 "$a2" 2'
+      - action: 'Step 4: Open FS app'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_full Step4 S2'
+      - action: 'Step 5: Open Map HK -> exit full screen, Map 2-Cell'
+        run:
+          - 'launch "$MAP_PKG"'
+        checks:
+          - 'expect_layout Step5 "$MAP_PKG" 2'
+      - action: 'Step 6: Drag Window bar to 1:1 -> FS app (still in Hide state) enters full screen again'
+        run:
+          - 'pull_edge_bar "$MAP_PKG"'
+        checks:
+          - 'expect_full Step6 S2'
+      - action: 'Step 7: Open FS app'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_full Step7 S2'
+      - action: 'Step 8: Tap Show SystemBars -> 1:1 layout'
+        run:
+          - 'show_bars Step8'
+        checks:
+          - 'expect_two Step8 1 1'
+
+  # 1.0.98: S1S2 - full screen, then Android Auto; FS app 1-Cell and 2-Cell
+  - id: TC_SL_1.0.98
+    arg: SL_1.0.98
+    platform: SL
+    drive: LHD/RHD
+    requires: [guide_pkg, aa]
+    needs: [s1s2, dev_mode]
+    setup:
+      - 'precondition 1'
+      - 'local g="$GUIDE_PKG"'
+    steps:
+      - action: 'Pre: Map 1-Cell + FS app 1-Cell'
+        run:
+          - 'sl_open_guide Step0'
+          - 'local before=$LAST_LAYOUT'
+        checks:
+          - 'expect_wbar Step0 middle'
+      - action: 'Step 1: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step1'
+        checks:
+          - 'expect_full Step1 S1S2'
+      - action: 'Step 2: Open AA -> AA full S2, no Window bar'
+        run:
+          - 'launch "$AA"'
+        checks:
+          - 'expect_aa Step2'
+      - action: 'Step 3: Open FS app'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_full Step3 S1S2'
+      - action: 'Step 4: Tap Show SystemBars -> previous layout'
+        run:
+          - 'show_bars Step4'
+        checks:
+          - 'expect_same_layout Step4 "$before"'
+          - 'expect_wbar Step4 middle'
+      - action: 'Step 5: Drag Window bar - FS app 2-Cell'
+        run:
+          - 'swipe_window_bar toward_map "$g"'
+        checks:
+          - 'expect_layout Step5_drag "$g" 2'
+      - action: 'Step 5: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step5'
+        checks:
+          - 'expect_full Step5 S1S2'
+      - action: 'Step 6: Open AA -> AA full S2, no Window bar'
+        run:
+          - 'launch "$AA"'
+        checks:
+          - 'expect_aa Step6'
+      - action: 'Step 7: Open FS app'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_full Step7 S1S2'
+      - action: 'Step 8: Tap Show SystemBars -> FS app 2-Cell'
+        run:
+          - 'show_bars Step8'
+        checks:
+          - 'expect_layout Step8 "$g" 2'
+
+  # 1.0.99: safety mode popup (EV) - Android Auto, then the FS app asks for full screen; Cancel -> full screen S2
+  - id: TC_SL_1.0.99
+    arg: SL_1.0.99
+    platform: SL
+    drive: LHD/RHD
+    requires: [guide_pkg, aa]
+    needs: [s1s2, safety_popup, dev_mode]
+    setup:
+      - 'precondition 0'
+    steps:
+      - action: 'Pre: Map 1-Cell + FS app 1-Cell'
+        run:
+          - 'sl_open_guide Step0'
+          - 'local before=$LAST_LAYOUT'
+        checks:
+          - 'expect_wbar Step0 middle'
+      - action: 'Step 1: Open AA -> AA full S2, no Window bar'
+        run:
+          - 'launch "$AA"'
+        checks:
+          - 'expect_aa Step1'
+      - action: 'Step 2: From AA, open FS app and tap Hide SystemBars -> safety mode popup'
+        run:
+          - 'launch "$GUIDE_PKG"'
+          - 'hide_bars Step2'
+        checks:
+          - 'expect_popup Step2'
+      - action: 'Step 3: Open AA -> AA full S2, no Window bar'
+        run:
+          - 'launch "$AA"'
+        checks:
+          - 'expect_aa Step3'
+      - action: 'Step 4: Open FS app -> safety mode popup'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_popup Step4'
+      - action: 'Step 5: Tap Cancel -> full screen S2'
+        run:
+          - 'if tap_node ''id/btn_cancel$'' cancel; then sleep 2; expect_full Step5 S2; else record Step5 FAIL "$(msg tc.no_cancel)"; fi'
+      - action: 'Step 6: Tap Show SystemBars -> previous layout'
+        run:
+          - 'show_bars Step6'
+        checks:
+          - 'expect_same_layout Step6 "$before"'
+          - 'expect_wbar Step6 middle'
+    cleanup:
+      - 'vhal $P_SAFETY 0 1'
+
+  # 1.0.100: S2 - swap between two full screen apps A (Guide) and B (VDC), App 3
+  - id: TC_SL_1.0.100
+    arg: SL_1.0.100
+    platform: SL
+    drive: LHD/RHD
+    requires: [guide_pkg, vdc]
+    needs: [s1s2, touch]
+    setup:
+      - 'precondition 1 off'
+      - 'local g="$GUIDE_PKG" b="$VDC_PKG" app3="${APP1%%/*}"'
+    steps:
+      - action: 'Pre: Map 1-Cell + A 1-Cell'
+        run:
+          - 'sl_open_guide Step0'
+        checks:
+          - 'expect_wbar Step0 middle'
+      - action: 'Step 1: Open A, tap Hide SystemBars'
+        run:
+          - 'hide_bars Step1'
+        checks:
+          - 'expect_full Step1 S2'
+      - action: 'Step 2: Open B -> B replaces A'
+        run:
+          - 'launch "$VDC_PKG"'
+        checks:
+          - 'expect_layout Step2_open "$MAP_PKG" 1 "$b" 1'
+      - action: 'Step 2: B - tap Enter'
+        run:
+          - 'vdc_enter Step2'
+        checks:
+          - 'expect_full Step2 S2 "$b"'
+      - action: 'Step 3: Open A'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_full Step3 S2'
+      - action: 'Step 4: Open B'
+        run:
+          - 'launch "$VDC_PKG"'
+        checks:
+          - 'expect_full Step4 S2 "$b"'
+      - action: 'Step 5: Open App 3 ($app3) -> exit full screen, App 3 replaces B, 1-Cell'
+        run:
+          - 'launch "$APP1"'
+        checks:
+          - 'expect_layout Step5 "$MAP_PKG" 1 "$app3" 1'
+      - action: 'Step 6: 3-finger swipe to swap Map and App 3'
+        run:
+          - 'sl_swap3 "$app3"'
+        checks:
+          - 'expect_layout Step6 "$app3" 1 "$MAP_PKG" 1'
+      - action: 'Step 7: Open A'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_full Step7 S2'
+      - action: 'Step 8: Tap Show SystemBars -> A on the driver side, Map on the other, 1:1'
+        run:
+          - 'show_bars Step8'
+        checks:
+          - 'expect_layout Step8 "$g" 1 "$MAP_PKG" 1'
+
+  # 1.0.101: S1S2 - full screen, then Navi (open, 2-Cell, swap), App 2 swiped down
+  - id: TC_SL_1.0.101
+    arg: SL_1.0.101
+    platform: SL
+    drive: LHD/RHD
+    requires: [guide_pkg, ax2]
+    needs: [s1s2, dev_mode, touch]
+    setup:
+      - 'precondition 1'
+      - 'local g="$GUIDE_PKG" a2="${AX2%%/*}"'
+    steps:
+      - action: 'Pre: Navi 1-Cell + FS app 1-Cell'
+        run:
+          - 'sl_open_guide Step0'
+          - 'local before=$LAST_LAYOUT'
+        checks:
+          - 'expect_wbar Step0 middle'
+      - action: 'Step 1: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step1'
+        checks:
+          - 'expect_full Step1 S1S2'
+      - action: 'Step 2: Open Navi -> exit full screen, previous layout'
+        run:
+          - 'launch "$MAP_PKG"'
+        checks:
+          - 'expect_same_layout Step2 "$before"'
+          - 'expect_wbar Step2 middle'
+      - action: 'Step 3: Open FS app'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_full Step3 S1S2'
+      - action: 'Step 4: Open Navi -> exit full screen, previous layout'
+        run:
+          - 'launch "$MAP_PKG"'
+        checks:
+          - 'expect_same_layout Step4 "$before"'
+          - 'expect_wbar Step4 middle'
+      - action: 'Step 5: Drag Window bar - Navi 2-Cell'
+        run:
+          - 'swipe_window_bar toward_other "$g"'
+        checks:
+          - 'expect_layout Step5 "$MAP_PKG" 2'
+      - action: 'Step 6: Open FS app'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_full Step6 S1S2'
+      - action: 'Step 7: Tap Show SystemBars -> FS app 2-Cell, Navi hidden'
+        run:
+          - 'show_bars Step7'
+        checks:
+          - 'expect_layout Step7 "$g" 2'
+      - action: 'Step 8: Drag Window bar to 1:1'
+        run:
+          - 'pull_edge_bar "$g"'
+        checks:
+          - 'expect_two Step8_pull 1 1'
+      - action: 'Step 8: 3-finger swipe to swap - FS app on the driver side'
+        run:
+          - 'if [ "$(apps_driver_first | sed -n 1p | cut -d'' '' -f1)" != "$g" ]; then sl_swap3 "$g"; else log "  FS app is already on the driver side"; fi'
+        checks:
+          - 'expect_layout Step8_swap "$g" 1 "$MAP_PKG" 1'
+          - 'local sw=$LAST_LAYOUT'
+      - action: 'Step 8: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step8_hide'
+        checks:
+          - 'expect_full Step8_hide S1S2'
+      - action: 'Step 8: Open Navi'
+        run:
+          - 'launch "$MAP_PKG"'
+        checks:
+          - 'expect_same_layout Step8_navi "$sw"'
+          - 'expect_wbar Step8_navi middle'
+      - action: 'Step 8: Open FS app'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_full Step8 S1S2'
+      - action: 'Step 9: Tap Show SystemBars -> FS app on the driver side, Navi on the other, 1:1'
+        run:
+          - 'show_bars Step9'
+        checks:
+          - 'expect_same_layout Step9 "$sw"'
+          - 'expect_wbar Step9 middle'
+      - action: 'Step 10: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step10_hide'
+        checks:
+          - 'expect_full Step10_hide S1S2'
+      - action: 'Step 10: Open App 2 ($a2)'
+        run:
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step10_app2 "$a2" 1 "$MAP_PKG" 1'
+      - action: 'Step 10: 3-finger swipe down App 2 -> FS app full screen S1S2'
+        run:
+          - 'swipe3_down "$a2"'
+        checks:
+          - 'expect_full Step10 S1S2'
+
+  # 1.0.102: S1S2 - full screen, then other apps: double tap (resize), swap, 3-finger swipe down
+  - id: TC_SL_1.0.102
+    arg: SL_1.0.102
+    platform: SL
+    drive: LHD/RHD
+    requires: [guide_pkg, ax2, lapp]
+    needs: [s1s2, dev_mode, touch]
+    setup:
+      - 'precondition 1'
+      - 'local g="$GUIDE_PKG" a2="${AX2%%/*}" a3="${APP1%%/*}" l="${LAPP%%/*}"'
+    steps:
+      - action: 'Pre: Map 1-Cell + FS app 1-Cell'
+        run:
+          - 'sl_open_guide Step0'
+        checks:
+          - 'expect_wbar Step0 middle'
+      - action: 'Step 1: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step1'
+        checks:
+          - 'expect_full Step1 S1S2'
+      - action: 'Step 2: Open App 2 ($a2) -> exit full screen, App 2 replaces FS app, 1-Cell'
+        run:
+          - 'launch "$AX2"'
+        checks:
+          - 'expect_layout Step2 "$MAP_PKG" 1 "$a2" 1'
+      - action: 'Step 3: Double tap App 2 -> 2-Cell'
+        run:
+          - 'dtap3 "$a2"'
+          - 'sleep 3'
+        checks:
+          - 'expect_layout Step3 "$a2" 2'
+      - action: 'Step 4: 3-finger swipe down App 2 -> Navi 2-Cell, FS app still hidden'
+        run:
+          - 'swipe3_down "$a2"'
+        checks:
+          - 'expect_layout Step4 "$MAP_PKG" 2'
+      - action: 'Step 5: Drag Window bar -> FS app shows 1-Cell and enters full screen S1S2'
+        run:
+          - 'pull_edge_bar "$MAP_PKG"'
+        checks:
+          - 'expect_full Step5 S1S2'
+      - action: 'Step 6: Tap Show SystemBars -> 1:1'
+        run:
+          - 'show_bars Step6'
+        checks:
+          - 'expect_two Step6 1 1'
+      - action: 'Step 7: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step7'
+        checks:
+          - 'expect_full Step7 S1S2'
+      - action: 'Step 8: Open App 3 ($a3) -> exit full screen, App 3 replaces FS app'
+        run:
+          - 'launch "$APP1"'
+        checks:
+          - 'expect_two Step8 1 1'
+          - 'local d8 p8; d8=$(apps_driver_first | sed -n 1p); p8=$(apps_driver_first | sed -n 2p)'
+      - action: 'Step 9: 3-finger swipe to swap App 3 and Map'
+        run:
+          - 'sl_swap3 "$a3"'
+        checks:
+          - 'expect_layout Step9 "${p8%% *}" 1 "${d8%% *}" 1'
+      - action: 'Step 10: Open FS app'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_full Step10 S1S2'
+      - action: 'Step 11: Tap Show SystemBars -> FS app at the swapped position, 1:1'
+        run:
+          - 'show_bars Step11'
+        checks:
+          - 'expect_pair Step11 "$g" 1 "$MAP_PKG" 1'
+          - 'local l11=$LAST_LAYOUT'
+      - action: 'Step 12: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step12_hide'
+        checks:
+          - 'expect_full Step12_hide S1S2'
+      - action: 'Step 12: Open Landscape-only app ($l) -> 2-Cell'
+        run:
+          - 'launch "$LAPP"'
+        checks:
+          - 'expect_layout Step12 "$l" 2'
+      - action: 'Step 13: 3-finger swipe down Landscape-only app -> FS app full screen S1S2'
+        run:
+          - 'swipe3_down "$l"'
+        checks:
+          - 'expect_full Step13 S1S2'
+      - action: 'Step 14: Tap Show SystemBars -> layout before the Landscape-only app'
+        run:
+          - 'show_bars Step14'
+        checks:
+          - 'expect_same_layout Step14 "$l11"'
+          - 'expect_wbar Step14 middle'
+
+  # 1.0.103: S1S2 - spam Hide / Show SystemBars, spam Map HK + FS app
+  - id: TC_SL_1.0.103
+    arg: SL_1.0.103
+    platform: SL
+    drive: LHD/RHD
+    requires: [guide_pkg]
+    needs: [s1s2, dev_mode]
+    setup:
+      - 'precondition 1'
+    steps:
+      - action: 'Pre: Map 1-Cell + FS app 1-Cell'
+        run:
+          - 'sl_open_guide Step0'
+          - 'local before=$LAST_LAYOUT'
+        checks:
+          - 'expect_wbar Step0 middle'
+      - action: 'Step 1: Spam Hide / Show SystemBars $SPAM_ROUNDS times -> full screen S1S2 / previous layout each time'
+        run:
+          - |-
+              local i; for i in $(seq 1 "$SPAM_ROUNDS"); do
+                log "  Round $i/$SPAM_ROUNDS"
+                hide_bars "Step1.$i" || break
+                expect_full "Step1.$i.hide" S1S2
+                show_bars "Step1.$i" || break
+                expect_same_layout "Step1.$i" "$before"
+              done
+          - 'expect_wbar Step1_end middle'
+      - action: 'Step 2: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step2_hide'
+        checks:
+          - 'expect_full Step2_hide S1S2'
+      - action: 'Step 2: Spam open Map HK and FS app $SPAM_ROUNDS times -> FS app full screen S1S2 each time'
+        run:
+          - |-
+              local i; for i in $(seq 1 "$SPAM_ROUNDS"); do
+                log "  Round $i/$SPAM_ROUNDS"
+                launch "$MAP_PKG"; launch "$GUIDE_PKG"
+                expect_full "Step2.$i" S1S2
+              done
+      - action: 'Step 3: Tap Show SystemBars -> previous layout'
+        run:
+          - 'show_bars Step3'
+        checks:
+          - 'expect_same_layout Step3 "$before"'
+          - 'expect_wbar Step3 middle'
+
+  # 1.0.104: S1S2 - spam Android Auto + FS app
+  - id: TC_SL_1.0.104
+    arg: SL_1.0.104
+    platform: SL
+    drive: LHD/RHD
+    requires: [guide_pkg, aa]
+    needs: [s1s2, dev_mode]
+    setup:
+      - 'precondition 1'
+    steps:
+      - action: 'Pre: Map 1-Cell + FS app 1-Cell'
+        run:
+          - 'sl_open_guide Step0'
+          - 'local before=$LAST_LAYOUT'
+        checks:
+          - 'expect_wbar Step0 middle'
+      - action: 'Step 1: Tap Hide SystemBars'
+        run:
+          - 'hide_bars Step1'
+        checks:
+          - 'expect_full Step1 S1S2'
+      - action: 'Step 2: Spam open AA and FS app $SPAM_ROUNDS times -> AA full S2, FS app full screen S1S2 each time'
+        run:
+          - |-
+              local i; for i in $(seq 1 "$SPAM_ROUNDS"); do
+                log "  Round $i/$SPAM_ROUNDS"
+                launch "$AA"; expect_aa "Step2.$i.aa"
+                launch "$GUIDE_PKG"; expect_full "Step2.$i" S1S2
+              done
+      - action: 'Step 3: Tap Show SystemBars -> previous layout'
+        run:
+          - 'show_bars Step3'
+        checks:
+          - 'expect_same_layout Step3 "$before"'
+          - 'expect_wbar Step3 middle'
+
+  # 1.0.105: safety mode popup (EV) - spam Android Auto + FS app; Cancel -> full screen S2
+  - id: TC_SL_1.0.105
+    arg: SL_1.0.105
+    platform: SL
+    drive: LHD/RHD
+    requires: [guide_pkg, aa]
+    needs: [s1s2, safety_popup, dev_mode]
+    setup:
+      - 'precondition 0'
+      - 'local n=5'
+    steps:
+      - action: 'Pre: Map 1-Cell + FS app 1-Cell'
+        run:
+          - 'sl_open_guide Step0'
+          - 'local before=$LAST_LAYOUT'
+        checks:
+          - 'expect_wbar Step0 middle'
+      - action: 'Step 1: Tap Hide SystemBars -> safety mode popup'
+        run:
+          - 'hide_bars Step1'
+        checks:
+          - 'expect_popup Step1'
+      - action: 'Step 2: Spam open AA and FS app $n times -> popup each time'
+        run:
+          - |-
+              local i; for i in $(seq 1 "$n"); do
+                log "  Round $i/$n"
+                launch "$AA"; launch "$GUIDE_PKG"
+                expect_popup "Step2.$i"
+              done
+      - action: 'Step 3: Tap Cancel -> full screen S2'
+        run:
+          - 'if tap_node ''id/btn_cancel$'' cancel; then sleep 2; expect_full Step3 S2; else record Step3 FAIL "$(msg tc.no_cancel)"; fi'
+      - action: 'Step 4: Tap Show SystemBars -> previous layout'
+        run:
+          - 'show_bars Step4'
+        checks:
+          - 'expect_same_layout Step4 "$before"'
+          - 'expect_wbar Step4 middle'
+    cleanup:
+      - 'vhal $P_SAFETY 0 1'
+
+  # 1.0.106: S2 - spam swap between A (Guide) and B (VDC); every 3 rounds App 3 then A or B
+  - id: TC_SL_1.0.106
+    arg: SL_1.0.106
+    platform: SL
+    drive: LHD/RHD
+    requires: [guide_pkg, vdc]
+    needs: [s1s2]
+    setup:
+      - 'precondition 1 off'
+      - 'local b="$VDC_PKG" a3="${APP1%%/*}"'
+    steps:
+      - action: 'Pre: Map 1-Cell + A 1-Cell'
+        run:
+          - 'sl_open_guide Step0'
+          - 'local before=$LAST_LAYOUT'
+        checks:
+          - 'expect_wbar Step0 middle'
+      - action: 'Pre: A in Hide state'
+        run:
+          - 'hide_bars Step0a'
+        checks:
+          - 'expect_full Step0a S2'
+      - action: 'Pre: B in Hide state (open B, tap Enter)'
+        run:
+          - 'launch "$VDC_PKG"'
+          - 'vdc_enter Step0b'
+        checks:
+          - 'expect_full Step0b S2 "$b"'
+      - action: 'Step 1-2: Spam open A and B $SPAM_ROUNDS times, every 3 rounds open App 3 ($a3) then A or B'
+        run:
+          - |-
+              local i; for i in $(seq 1 "$SPAM_ROUNDS"); do
+                log "  Round $i/$SPAM_ROUNDS"
+                launch "$GUIDE_PKG"; expect_full "Step1.$i.A" S2
+                launch "$VDC_PKG"; expect_full "Step1.$i.B" S2 "$b"
+                if [ $((i % 3)) = 0 ]; then
+                  launch "$APP1"; expect_layout "Step1.$i.app3" "$MAP_PKG" 1 "$a3" 1
+                  if [ $((i % 2)) = 1 ]; then launch "$GUIDE_PKG"; expect_full "Step1.$i.reopen" S2
+                  else launch "$VDC_PKG"; expect_full "Step1.$i.reopen" S2 "$b"; fi
+                fi
+              done
+      - action: 'Step 1-2: Open A'
+        run:
+          - 'launch "$GUIDE_PKG"'
+        checks:
+          - 'expect_full Step1_2_end S2'
+      - action: 'Step 3: Tap Show SystemBars -> previous layout'
+        run:
+          - 'show_bars Step3'
+        checks:
+          - 'expect_same_layout Step3 "$before"'
+          - 'expect_wbar Step3 middle'
+
+  # 1.0.107: S1S2 - spam other apps, resize, swap, swipe down; FS app is back in full screen after each swipe down
+  # (in the CSL test case page, not in the generated auto-test.yaml of Dec 11)
+  - id: TC_SL_1.0.107
+    arg: SL_1.0.107
+    platform: SL
+    drive: LHD/RHD
+    requires: [guide_pkg, ax2, lapp]
+    needs: [s1s2, dev_mode, touch]
+    setup:
+      - 'precondition 1'
+      - 'local a2="${AX2%%/*}" a3="${APP1%%/*}" l="${LAPP%%/*}"'
+    steps:
+      - action: 'Pre: Map 1-Cell + FS app 1-Cell'
+        run:
+          - 'sl_open_guide Step0'
+        checks:
+          - 'expect_wbar Step0 middle'
+      - action: 'Pre: FS app in Hide state'
+        run:
+          - 'hide_bars Step0b'
+        checks:
+          - 'expect_full Step0b S1S2'
+      - action: 'Step 1: $SPAM_ROUNDS rounds - App 2 double tap + swipe down, App 3 swap + swipe down, L-only app swipe down, Navi swipe down'
+        run:
+          - |-
+              local i; for i in $(seq 1 "$SPAM_ROUNDS"); do
+                log "  Round $i/$SPAM_ROUNDS: open App 2 ($a2), double tap, 3 fingers swipe down"
+                launch "$AX2"; dtap3 "$a2"; sleep 3; swipe3_down "$a2"
+                expect_full "Step1.$i.a" S1S2
+                log "  Round $i/$SPAM_ROUNDS: open App 3 ($a3), 3 fingers swipe to swap, swipe down"
+                launch "$APP1"; sl_swap3 "$a3"; swipe3_down "$a3"
+                expect_full "Step1.$i.b" S1S2
+                log "  Round $i/$SPAM_ROUNDS: open Landscape-only app ($l), swipe down"
+                launch "$LAPP"; swipe3_down "$l"
+                expect_full "Step1.$i.c" S1S2
+                log "  Round $i/$SPAM_ROUNDS: open Navi, swipe down"
+                launch "$MAP_PKG"; swipe3_down "$MAP_PKG"
+                expect_full "Step1.$i.d" S1S2
+              done
+      - action: 'Step 2: Tap Show SystemBars -> layout of the last change'
+        run:
+          - 'show_bars Step2'
+        checks:
+          - 'expect_shown Step2 "$GUIDE_PKG"'
+          - 'expect_now Step2_layout'

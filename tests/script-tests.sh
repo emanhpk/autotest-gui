@@ -39,7 +39,7 @@ GEN="$TMP/gen.sh"
 if "$PY" -I "$ROOT/lib/tc_loader.py" "$ROOT/auto-test.yaml" > "$GEN" 2>"$TMP/err"; then ok "loader reads auto-test.yaml"
 else fail "loader reads auto-test.yaml" "$(cat "$TMP/err")"; fi
 check "generated bash syntax" bash -n "$GEN"
-( . "$GEN"; [ ${#W_TCS[@]} -eq 47 ] && [ ${#SL_TCS[@]} -eq 59 ] ) && ok "47 W + 59 SL test cases" || fail "47 W + 59 SL test cases"
+( . "$GEN"; [ ${#W_TCS[@]} -eq 70 ] && [ ${#SL_TCS[@]} -eq 71 ] ) && ok "70 W + 71 SL test cases" || fail "70 W + 71 SL test cases"
 ( . "$GEN"; for t in "${W_TCS[@]}" "${SL_TCS[@]}"; do declare -F "tc_${t//./_}" >/dev/null || exit 1; done ) \
   && ok "one function per test case" || fail "one function per test case"
 

@@ -221,7 +221,7 @@ def sq(s):
 TC_KEYS = {"id", "arg", "platform", "drive", "requires", "needs", "start", "allows_camera", "title", "description",
            "setup", "steps", "cleanup"}
 # apps a test case can require (auto-test.sh: app_var)
-REQUIRES = {"app1", "ax1", "ax2", "lapp", "camera", "map3p", "phone", "vc", "btm", "call", "man", "gleo", "guide_pkg"}
+REQUIRES = {"app1", "ax1", "ax2", "lapp", "camera", "map3p", "phone", "vc", "btm", "call", "man", "gleo", "guide_pkg", "aa", "webos", "vdc"}
 # what the device / vehicle must support
 NEEDS = {"s1s2", "safety_popup", "dev_mode", "touch"}
 STARTS = {"default", "first_boot"}
