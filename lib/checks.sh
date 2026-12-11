@@ -81,7 +81,8 @@ _expect_layout() {
 # expect_same_layout <step> <saved LAST_LAYOUT>: apps are back at exactly the same position as before
 expect_same_layout() { _expect_same_layout "$@"; local rc=$?; hs_drop; return $rc; }
 _expect_same_layout() {
-  local step="$1" saved="$2" why=() e
+  # every scratch variable is local: bash scope is dynamic, so a1..a4 would overwrite the TC's own a1 / a2 / a3
+  local step="$1" saved="$2" why=() e items a1 a2 a3 a4 b1 b2 b3 b4
   shot_and_snap "$step"
   local fs; fs=$(fullscreen_status); { [ "$fs" = NONE ] || [ -z "$fs" ]; } || why+=("$(msg checks.still_fullscreen fs "$fs")")
   IFS='|' read -ra items <<<"$saved"

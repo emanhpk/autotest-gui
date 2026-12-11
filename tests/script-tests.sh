@@ -287,5 +287,14 @@ ev = [struct.unpack("<qqHHi", b[i:i+24])[2:] for i in range(0, len(b), 24)]
 pos = [v for t, c, v in ev if c in (53, 54)]
 print(pos[:6], pos[-6:], len(b) // 24)' "$TMP/touch")" "[500, 480, 500, 600, 500, 720] [1400, 480, 1400, 600, 1400, 720] 222"
 
+# ---- Checks keep the TC's variables: bash scope is dynamic, a scratch variable of a check that is not "local" overwrites
+# the TC's own one (TC_W_1.0.74: expect_same_layout turned a2 = App 2's package into "20", the top of Map's frame)
+got=$( LOG=/dev/null STOP_FILE="" PAUSE_FILE="" EVENTS=0 TOL=20; . "$ROOT/lib/core.sh"; . "$ROOT/lib/checks.sh"
+  shot_and_snap() { :; }; fullscreen_status() { echo NONE; }; hs_drop() { :; }; record() { :; }; msg() { echo "$1"; }
+  frame() { echo "990 20 2630 830"; }
+  tc() { local a1=app.one a2=app.two a3=app.three b1=x; expect_same_layout Step3 "com.map=990 20 2630 830|"; echo "$a1 $a2 $a3 $b1"; }
+  tc )
+eq "checks keep the TC's variables" "$got" "app.one app.two app.three x"
+
 echo "# $((N-FAILS))/$N passed"
 [ "$FAILS" = 0 ]
